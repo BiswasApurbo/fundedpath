@@ -1,52 +1,38 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { z } from "zod";
-import { emptyProfile, profileSchema } from "./profile";
+import { deleteAllFiles } from "./files";
+import { emptyState, readImport, readState, type AppState, type Settings } from "./state-schema";
 
-export const APP_STATUSES = ["researching", "preparing", "submitted", "interview", "offer", "rejected"] as const;
-export const OUTREACH_STATUSES = ["not-contacted", "drafted", "emailed", "replied-positive", "replied-negative", "no-reply"] as const;
-export const REFEREE_STATUSES = ["not-asked", "asked", "agreed", "submitted"] as const;
+export * from "./state-schema";
 
-const settingsSchema = z.object({
-  modules: z.object({ cv: z.boolean().default(true), professors: z.boolean().default(true), mail: z.boolean().default(true), cost: z.boolean().default(true), admitted: z.boolean().default(true) })
-    .default({ cv: true, professors: true, mail: true, cost: true, admitted: true }),
-  strictness: z.enum(["exact", "adjacent", "all"]).default("adjacent"),
-  currency: z.enum(["original", "USD", "EUR", "GBP", "BDT"]).default("original"),
-  bangla: z.boolean().default(false), showDemo: z.boolean().default(false),
-});
-export const stateSchema = z.object({
-  version: z.literal(1).default(1),
-  profile: profileSchema.default(emptyProfile),
-  settings: settingsSchema.default(() => settingsSchema.parse({})),
-  shortlist: z.array(z.string()).default([]), compare: z.array(z.string()).max(3).default([]),
-  docs: z.record(z.string(), z.array(z.string())).default({}),
-  apps: z.record(z.string(), z.object({
-    status: z.enum(APP_STATUSES), note: z.string().default(""), referees: z.record(z.string(), z.enum(REFEREE_STATUSES)).default({}),
-  })).default({}),
-  outreach: z.record(z.string(), z.object({
-    status: z.enum(OUTREACH_STATUSES), emailedOn: z.string().default(""), followUpDue: z.string().default(""), scholarshipId: z.string().default(""),
-  })).default({}),
-  drafts: z.record(z.string(), z.object({ subject: z.string(), body: z.string() })).default({}),
-  costs: z.record(z.string(), z.object({ living: z.number().nullable(), insurance: z.number().nullable() })).default({}),
-});
-export type AppState = z.infer<typeof stateSchema>;
-export type Settings = AppState["settings"];
-
-const KEY = "fundedpath:v1";
-const SERVER_STATE: AppState = stateSchema.parse({});
+const KEY = "fundedpath:v1", BACKUPS = "fundedpath:backups";
+const SERVER_STATE = emptyState();
 let state: AppState | null = null;
 let saveFailed = false;
+let damaged: string[] = [];
 const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
 
+export interface Backup { at: string; reason: string; raw: string }
+export function getBackups(): Backup[] {
+  try { const b = JSON.parse(localStorage.getItem(BACKUPS) ?? "[]"); return Array.isArray(b) ? b.filter((x) => typeof x?.raw === "string" && typeof x?.at === "string") : []; } catch { return []; }
+}
+/** Keeps the last three copies. Returns false when the browser has no room. */
+function backup(reason: string, raw: string | null): boolean {
+  if (!raw) return true;
+  const next = [{ at: new Date().toISOString(), reason, raw }, ...getBackups()];
+  for (let n = 3; n >= 1; n--) try { localStorage.setItem(BACKUPS, JSON.stringify(next.slice(0, n))); return true; } catch { /* try with fewer copies */ }
+  return false;
+}
 function load(): AppState {
   if (state) return state;
   try {
     const raw = localStorage.getItem(KEY);
-    const parsed = raw ? stateSchema.safeParse(JSON.parse(raw)) : null;
-    // Unreadable data is kept aside rather than overwritten.
-    if (parsed && !parsed.success) localStorage.setItem(`${KEY}:unreadable`, raw!);
-    state = parsed?.success ? parsed.data : stateSchema.parse({});
-  } catch { state = stateSchema.parse({}); }
+    const r = readState(raw);
+    if (r.damaged.length) backup(`Damaged data: ${r.damaged.join(", ")}`, raw);
+    damaged = r.damaged;
+    state = r.state;
+  } catch { state = emptyState(); }
   return state;
 }
 function subscribe(fn: () => void) {
@@ -56,12 +42,17 @@ function subscribe(fn: () => void) {
   return () => { listeners.delete(fn); window.removeEventListener("storage", onStorage); };
 }
 export function update(fn: (s: AppState) => AppState) {
-  state = fn(load());
+  const next = fn(load());
+  if (next === state) return;
+  state = next;
   try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
-  listeners.forEach((l) => l());
+  emit();
 }
 export const useAppState = () => useSyncExternalStore(subscribe, load, () => SERVER_STATE);
 export const useSaveFailed = () => useSyncExternalStore(subscribe, () => saveFailed, () => false);
+const NONE: string[] = [];
+export const useDamaged = () => useSyncExternalStore(subscribe, () => { load(); return damaged; }, () => NONE);
+export const dismissDamaged = () => { damaged = NONE; emit(); };
 const noop = () => () => {};
 /** False during server rendering and hydration, so browser-only data never causes a mismatch. */
 export const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
@@ -78,17 +69,30 @@ export const setApp = (id: string, patch: Partial<AppState["apps"][string]> | nu
   else apps[id] = { ...(apps[id] ?? { status: "researching", note: "", referees: {} }), ...patch };
   return { ...s, apps };
 });
+const NO_COSTS = { living: null, insurance: null, tuition: null, visa: null, travel: null, currency: "" };
+export const setCosts = (id: string, patch: Partial<AppState["costs"][string]>) => update((s) => ({ ...s, costs: { ...s.costs, [id]: { ...(s.costs[id] ?? NO_COSTS), ...patch } } }));
 export const setOutreach = (id: string, patch: Partial<AppState["outreach"][string]>) => update((s) => ({
   ...s, outreach: { ...s.outreach, [id]: { ...(s.outreach[id] ?? { status: "not-contacted", emailedOn: "", followUpDue: "", scholarshipId: "" }), ...patch } },
 }));
-export function exportState() { return JSON.stringify(load(), null, 2); }
-export function importState(raw: string): string | null {
-  let json: unknown;
-  try { json = JSON.parse(raw); } catch { return "That file is not valid JSON."; }
-  if (typeof json !== "object" || json === null || !("profile" in json)) return "That file is not a FundedPath export.";
-  const r = stateSchema.safeParse(json);
-  if (!r.success) return `Import failed at "${r.error.issues[0].path.join(".")}": ${r.error.issues[0].message}`;
-  update(() => r.data);
+export const exportState = () => JSON.stringify(load(), null, 2);
+const NO_ROOM = "Your browser has no room for a backup of your current data, so nothing was changed. Export it, then try again.";
+/** Replaces everything, after saving a backup. Returns an error message, or null. */
+export function importState(raw: string, reason = "Before an import"): string | null {
+  const r = readImport(raw);
+  if ("error" in r) return r.error;
+  if (!backup(reason, localStorage.getItem(KEY))) return NO_ROOM;
+  update(() => r.state);
   return null;
 }
-export const clearState = () => update(() => stateSchema.parse({}));
+export function replaceProfile(profile: AppState["profile"], reason: string): string | null {
+  if (!backup(reason, localStorage.getItem(KEY))) return NO_ROOM;
+  update((s) => ({ ...s, profile }));
+  return null;
+}
+/** Removes data, backups and stored files. */
+export async function deleteEverything() {
+  localStorage.removeItem(BACKUPS); localStorage.removeItem(`${KEY}:unreadable`);
+  update(() => emptyState());
+  localStorage.removeItem(KEY);
+  await deleteAllFiles();
+}

@@ -7,7 +7,7 @@ import { classify, evaluate, matchScore, needsEnglishTest } from "@/lib/eligibil
 import { computeFunding, estimateCost } from "@/lib/funding";
 import { ieltsOverall } from "@/lib/profile";
 import { makeConvert, useMoney, useRates } from "@/lib/rates";
-import { setApp, toggleCompare, toggleDoc, toggleShortlist, update, useAppState } from "@/lib/store";
+import { setApp, toggleCompare, toggleDoc, toggleShortlist, setCosts, useAppState } from "@/lib/store";
 import type { Conditional, Scholarship, YesNo } from "@/lib/types";
 import { Check, Chip, Client, Explain, FundingChip, NotVerified, NumberInput, VerifyChip } from "./ui";
 import { RefreshButton } from "./refresh-button";
@@ -35,12 +35,12 @@ function Body({ s }: { s: Scholarship }) {
   const own = st.costs[s.id];
   const elig = useMemo(() => evaluate(profile, s, now, makeConvert(rates), own), [profile, s, now, rates, own]);
   const funding = computeFunding(s), match = matchScore(profile, s, elig), tier = classify(profile, s, elig), c = countdown(s, now);
-    const safe = lastSafeStart(s, now, needsEnglishTest(elig));
+  const safe = lastSafeStart(s, now, needsEnglishTest(elig));
   const ticked = (st.docs[s.id] ?? []).filter((d) => s.documents.includes(d));
   const color = { covered: "bg-mint", partial: "bg-sky", "not-covered": "bg-coral", unknown: "bg-line" };
   const words = { covered: "Covered", partial: "Partial", "not-covered": "Not covered", unknown: "Not verified" };
   const cost = estimateCost(s, own);
-  const setCost = (patch: Partial<{ living: number | null; insurance: number | null }>) => update((x) => ({ ...x, costs: { ...x.costs, [s.id]: { ...(x.costs[s.id] ?? { living: null, insurance: null }), ...patch } } }));
+  const setCost = (patch: Partial<{ living: number | null; insurance: number | null }>) => setCosts(s.id, patch);
   return <div className="grid gap-6 lg:grid-cols-[1fr_20rem]"><div className="min-w-0 space-y-6">
     {s.verificationNote && <p className="rounded-lg border border-amber/40 bg-amber-dim p-4 text-sm text-amber">{s.verificationNote}</p>}
     {s.verification === "change-flagged" && <p className="rounded-lg bg-coral-dim p-4 text-sm text-coral">The official page changed since we last verified it. Read it before relying on anything here.</p>}
@@ -78,8 +78,9 @@ function Body({ s }: { s: Scholarship }) {
     <div><p className={`font-display text-2xl font-bold ${c.urgency === "urgent" ? "text-coral" : c.urgency === "soon" ? "text-amber" : ""}`}>{c.label}</p>
       <p className="text-sm text-muted">{s.deadlineDate ? `${formatDate(s.deadlineDate)}${s.deadlineTime ? `, ${s.deadlineTime} ${s.deadlineTimezone}` : ". No closing time is published, so apply at least a day early"}. ` : ""}{s.deadlineNote}</p></div>
     {safe && !c.closed && <div className="text-sm"><p className="font-medium">Last safe start: {formatDate(safe.date)}</p>{safe.passed && <p className="text-coral">This has passed. You can still apply, but time is short.</p>}<Explain term="safestart" /><details className="text-muted"><summary>Our estimate: {safe.leadDays} days of work</summary><ul className="mt-1">{safe.parts.map((x) => <li key={x.label}>{x.label}: {x.days} days</li>)}</ul></details></div>}
+    {profile.domain && <div className="text-sm lg:hidden"><VerdictChip v={elig.verdict} /><p className="mt-1">{elig.summary}</p></div>}
     {profile.domain && <p className="text-sm"><strong>{tier.tier}</strong>, match {match.score}/100. <span className="text-muted">{tier.reason}.</span></p>}
-    <div className="grid gap-2">{s.portalUrl && <a className="btn btn-primary" href={s.portalUrl} target="_blank" rel="noreferrer">Open application portal</a>}
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">{s.portalUrl && <a className="btn btn-primary col-span-full" href={s.portalUrl} target="_blank" rel="noreferrer">Open application portal</a>}
       <button className="btn" aria-pressed={st.shortlist.includes(s.id)} onClick={() => toggleShortlist(s.id)}>{st.shortlist.includes(s.id) ? "✓ Shortlisted" : "Shortlist"}</button>
       {st.apps[s.id] ? <Link className="btn" href="/tracker">Tracked: {st.apps[s.id].status}</Link> : <button className="btn" onClick={() => setApp(s.id, {})}>Track this application</button>}
       <button className="btn" aria-pressed={st.compare.includes(s.id)} disabled={!st.compare.includes(s.id) && st.compare.length >= 3} onClick={() => toggleCompare(s.id)}>{st.compare.includes(s.id) ? "✓ Comparing" : st.compare.length >= 3 ? "Compare list is full" : "Add to compare"}</button>

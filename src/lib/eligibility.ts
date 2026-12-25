@@ -226,10 +226,11 @@ export function gapAnalysis(p: Profile, list: Scholarship[], now: Date, convert:
   const jobs = { title: "", organisation: "", start: `${now.getUTCFullYear() - 2}-01`, end: "", hoursPerWeek: 40, summary: "" };
   scenarios.push({ id: "work", rule: "work", action: "Two years of full-time work experience", profile: { ...p, experience: [jobs, ...p.experience] } });
 
+  const current = list.map((s) => evaluate(p, s, now, convert));
   return scenarios.map(({ id, action, rule, profile }) => ({
     id, action,
-    unlocks: list.flatMap((s) => {
-      const a = evaluate(p, s, now, convert), b = evaluate(profile, s, now, convert);
+    unlocks: list.flatMap((s, i) => {
+      const a = current[i], b = evaluate(profile, s, now, convert);
       const st = (e: Eligibility) => e.rules.find((r) => r.rule === rule)!.status;
       const better = RANK[b.verdict] > RANK[a.verdict] || (st(a) !== "pass" && st(b) === "pass" && b.verdict !== "Not eligible");
       return better ? [{ id: s.id, name: s.name, from: a.verdict, to: b.verdict }] : [];

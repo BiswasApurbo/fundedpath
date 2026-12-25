@@ -29,6 +29,7 @@ function List({ all }: { all: Scholarship[] }) {
   const start = { q: "", domain: profile.domain || "any", degree: profile.degreeTarget || "any", country: "any", days: "any", sort: "match", funded: false, moi: false, free: false, spouse: false, closed: false };
   const [f, setF] = useState(start);
   const set = (patch: Partial<typeof start>) => setF({ ...f, ...patch });
+  const [wide] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = rows.filter(({ s, funding }) => {
     const c = countdown(s, now);
@@ -45,7 +46,7 @@ function List({ all }: { all: Scholarship[] }) {
   });
   const closedHidden = !f.closed && rows.some((r) => countdown(r.s, now).closed);
   return <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-    <details className="panel h-fit" open><summary className="font-semibold">Filters</summary><form className="mt-4 space-y-4" onSubmit={(e) => e.preventDefault()}>
+    <details className="panel h-fit" open={wide}><summary className="font-semibold">Filters</summary><form className="mt-4 space-y-4" onSubmit={(e) => e.preventDefault()}>
       <div><label className="label" htmlFor="q">Search</label><input id="q" type="search" className="field" placeholder="Name, country, university" value={f.q} onChange={(e) => set({ q: e.target.value })} /></div>
       <Select label="Domain" value={f.domain} onChange={(domain) => set({ domain })} options={[["any", "Any domain"], ...DOMAINS.map((d): [string, string] => [d.id, d.label])]} />
       <Select label="Degree" value={f.degree} onChange={(degree) => set({ degree })} options={[["any", "Any degree"], ["MSc", "Master's"], ["PhD", "PhD"]]} />

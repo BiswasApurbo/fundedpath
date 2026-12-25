@@ -8,14 +8,15 @@ import type { VerificationStatus } from "@/lib/types";
 
 const TONES = { mint: "bg-mint-dim text-mint", amber: "bg-amber-dim text-amber", coral: "bg-coral-dim text-coral", sky: "bg-sky-dim text-sky", plain: "bg-raised text-muted" };
 export type Tone = keyof typeof TONES;
-export const Chip = ({ tone = "plain", children }: { tone?: Tone; children: React.ReactNode }) => <span className={`chip ${TONES[tone]}`}>{children}</span>;
+/** Colour is never the only signal: statuses also carry a symbol and words. */
+export const Chip = ({ tone = "plain", icon, children }: { tone?: Tone; icon?: string; children: React.ReactNode }) => <span className={`chip ${TONES[tone]}`}>{icon && <span aria-hidden>{icon}</span>}{children}</span>;
 
 export const FundingChip = ({ verdict }: { verdict: FundingVerdict }) =>
-  <Chip tone={verdict === "Fully Funded" ? "mint" : verdict === "Partially Funded" ? "sky" : verdict === "Self-Funded" ? "amber" : "plain"}>{verdict === "Not verified" ? "Funding not verified" : verdict}</Chip>;
-const VERIFY: Record<VerificationStatus, [Tone, string]> = {
-  verified: ["mint", "Verified"], stale: ["amber", "Stale: re-check"], "change-flagged": ["coral", "Source changed"], unverified: ["plain", "Unverified: verify before applying"],
+  <Chip icon={verdict === "Fully Funded" ? "●" : verdict === "Partially Funded" ? "◐" : verdict === "Self-Funded" ? "○" : "?"} tone={verdict === "Fully Funded" ? "mint" : verdict === "Partially Funded" ? "sky" : verdict === "Self-Funded" ? "amber" : "plain"}>{verdict === "Not verified" ? "Funding not verified" : verdict}</Chip>;
+const VERIFY: Record<VerificationStatus, [Tone, string, string]> = {
+  verified: ["mint", "Verified", "✓"], stale: ["amber", "Stale: re-check", "↻"], "change-flagged": ["coral", "Source changed", "!"], unverified: ["plain", "Unverified: verify before applying", "?"],
 };
-export const VerifyChip = ({ status }: { status: VerificationStatus }) => <Chip tone={VERIFY[status][0]}>{VERIFY[status][1]}</Chip>;
+export const VerifyChip = ({ status }: { status: VerificationStatus }) => <Chip tone={VERIFY[status][0]} icon={VERIFY[status][2]}>{VERIFY[status][1]}</Chip>;
 
 export function PageTitle({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div className="max-w-2xl"><h1 className="text-3xl font-bold tracking-tight">{title}</h1>{children && <p className="mt-2 text-muted">{children}</p>}</div>{action}</div>;

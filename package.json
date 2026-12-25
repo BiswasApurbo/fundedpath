@@ -11,7 +11,9 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "db:seed": "prisma generate && prisma db push && tsx prisma/seed.ts",
-    "refresh": "tsx scripts/refresh.ts"
+    "refresh": "tsx scripts/refresh.ts",
+    "measure": "node scripts/measure-routes.mjs",
+    "bench": "tsx scripts/bench.ts"
   },
   "dependencies": {
     "@prisma/adapter-libsql": "^7.10.1",

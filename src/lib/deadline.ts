@@ -3,11 +3,16 @@ import type { Scholarship } from "./types";
 export const DAY = 86_400_000;
 export const STALE_AFTER_DAYS = 90;
 
+// Creating an Intl formatter is slow, so each one is kept.
+const zones = new Map<string, Intl.DateTimeFormat>();
+function zoneFormat(timeZone: string) {
+  let f = zones.get(timeZone);
+  if (!f) zones.set(timeZone, f = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }));
+  return f;
+}
 /** Offset of an IANA zone at a given instant, in milliseconds. */
 function zoneOffset(at: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
-  }).formatToParts(new Date(at));
+  const parts = zoneFormat(timeZone).formatToParts(new Date(at));
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   return Date.UTC(g("year"), g("month") - 1, g("day"), g("hour"), g("minute"), g("second")) - at;
 }
@@ -67,5 +72,5 @@ export function deadlineConflicts<T extends DeadlineFacts>(items: T[], now: Date
       out.push([open[i].s, open[j].s, Math.round((open[j].at - open[i].at) / DAY)]);
   return out;
 }
-export const formatDate = (d: Date | string, timeZone = "UTC") =>
-  new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone });
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+export const formatDate = (d: Date | string) => { const x = new Date(d); return Number.isNaN(x.getTime()) ? "Invalid date" : day.format(x); };

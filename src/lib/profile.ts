@@ -1,29 +1,32 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
-const text = z.string().max(4000).default("");
-const num = z.number().finite().nullable().default(null);
-const band = z.number().min(0).max(9).nullable().default(null);
+const d = z._default;
+const text = d(z.string().check(z.maxLength(4000)), "");
+const num = d(z.nullable(z.number()), null);
+const band = d(z.nullable(z.number().check(z.minimum(0), z.maximum(9))), null);
+const bool = d(z.boolean(), false);
+const strings = d(z.array(z.string()), []);
 
 export const profileSchema = z.object({
-  isDemo: z.boolean().default(false),
+  isDemo: bool,
   name: text, email: text, phone: text, location: text, website: text,
   citizenship: text, dateOfBirth: text,
-  domain: text, subfields: z.array(z.string()).default([]),
-  degreeTarget: z.enum(["MSc", "PhD", ""]).default(""),
-  highestDegree: z.enum(["", "none", "bachelor", "master"]).default(""), finalYear: z.boolean().default(false),
-  cgpa: num, cgpaScale: z.number().positive().default(4),
-  ielts: z.object({ listening: band, reading: band, writing: band, speaking: band }).default({ listening: null, reading: null, writing: null, speaking: null }),
-  moiAvailable: z.boolean().default(false),
+  domain: text, subfields: strings,
+  degreeTarget: d(z.enum(["MSc", "PhD", ""]), ""),
+  highestDegree: d(z.enum(["", "none", "bachelor", "master"]), ""), finalYear: bool,
+  cgpa: num, cgpaScale: d(z.number().check(z.positive()), 4),
+  ielts: d(z.object({ listening: band, reading: band, writing: band, speaking: band }), { listening: null, reading: null, writing: null, speaking: null }),
+  moiAvailable: bool,
   summary: text,
-  education: z.array(z.object({ degree: text, institution: text, start: text, end: text, detail: text })).default([]),
-  publications: z.array(z.object({ title: text, venue: text, year: text, authors: text, url: text })).default([]),
-  projects: z.array(z.object({ title: text, description: text, result: text, tech: text })).default([]),
-  skills: z.array(z.string().max(80)).default([]),
-  experience: z.array(z.object({ title: text, organisation: text, start: text, end: text, hoursPerWeek: num, summary: text })).default([]),
-  referees: z.array(z.object({ name: text, position: text, institution: text, email: text, relation: text })).default([]),
-  needsSpouseSupport: z.boolean().default(false),
-  budget: num, budgetCurrency: z.string().default("USD"),
-  targetCountries: z.array(z.string()).default([]),
+  education: d(z.array(z.object({ degree: text, institution: text, start: text, end: text, detail: text })), []),
+  publications: d(z.array(z.object({ title: text, venue: text, year: text, authors: text, url: text })), []),
+  projects: d(z.array(z.object({ title: text, description: text, result: text, tech: text })), []),
+  skills: d(z.array(z.string().check(z.maxLength(80))), []),
+  experience: d(z.array(z.object({ title: text, organisation: text, start: text, end: text, hoursPerWeek: num, summary: text })), []),
+  referees: d(z.array(z.object({ id: text, name: text, position: text, institution: text, email: text, relation: text })), []),
+  needsSpouseSupport: bool,
+  budget: num, budgetCurrency: d(z.string(), "USD"),
+  targetCountries: strings,
 });
 export type Profile = z.infer<typeof profileSchema>;
 export const emptyProfile = (): Profile => profileSchema.parse({});
@@ -42,8 +45,8 @@ export const demoProfile = (): Profile => profileSchema.parse({
   skills: ["Python", "PyTorch", "OpenCV", "Machine learning", "Computer vision", "TypeScript", "SQL"],
   experience: [{ title: "Junior Software Engineer", organisation: "Example Software Ltd", start: "2025-02", end: "", hoursPerWeek: 40, summary: "Maintain image-processing services used by two internal teams." }],
   referees: [
-    { name: "Dr. Example Advisor", position: "Associate Professor", institution: "Example University", email: "advisor@example.com", relation: "Thesis supervisor" },
-    { name: "Dr. Example Lecturer", position: "Assistant Professor", institution: "Example University", email: "lecturer@example.com", relation: "Course teacher" }],
+    { id: "ref-demo-1", name: "Dr. Example Advisor", position: "Associate Professor", institution: "Example University", email: "advisor@example.com", relation: "Thesis supervisor" },
+    { id: "ref-demo-2", name: "Dr. Example Lecturer", position: "Assistant Professor", institution: "Example University", email: "lecturer@example.com", relation: "Course teacher" }],
   budget: 5000, budgetCurrency: "USD", targetCountries: ["Saudi Arabia", "Hungary", "Sweden"],
 });
 

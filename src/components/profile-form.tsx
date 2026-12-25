@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { DOMAINS } from "@/lib/domains";
 import { completeness, demoProfile, emptyProfile, ieltsOverall, type Profile } from "@/lib/profile";
-import { clearState, exportState, importState, setProfile, useAppState } from "@/lib/store";
+import { deleteEverything, exportState, importState, replaceProfile, setProfile, useAppState } from "@/lib/store";
 import { Area, Check, Client, Explain, Input, NumberInput, PageTitle, Select } from "./ui";
 
 const countryOptions: [string, string][] = [["", "Choose a country"], ...COUNTRIES.map((c): [string, string] => [c, c])];
@@ -20,7 +20,7 @@ function ListEditor<K extends ListKey>({ k, noun, blank, render }: { k: K; noun:
     {items.map((it, i) => <fieldset key={i} className="rounded-lg border border-line p-4"><legend className="px-1 text-sm font-medium text-muted">{noun} {i + 1}</legend>
       <div className="grid gap-4 sm:grid-cols-2">{render(it, (patch) => save(items.map((x, j) => (j === i ? { ...x, ...patch } : x))))}</div>
       <button type="button" className="btn mt-4" onClick={() => save(items.filter((_, j) => j !== i))}>Remove {noun.toLowerCase()} {i + 1}</button></fieldset>)}
-    <button type="button" className="btn" onClick={() => save([...items, blank])}>Add {noun.toLowerCase()}</button>
+    <button type="button" className="btn" onClick={() => save([...items, k === "referees" ? { ...blank, id: `ref-${crypto.randomUUID()}` } : blank])}>Add {noun.toLowerCase()}</button>
   </div>;
 }
 
@@ -94,7 +94,7 @@ function Form() {
             <NumberInput label="Hours per week" min={0} max={80} value={e.hoursPerWeek} onChange={(hoursPerWeek) => set({ hoursPerWeek })} /><div className="sm:col-span-2"><Area label="What you did" rows={2} value={e.summary} onChange={(summary) => set({ summary })} /></div></>} />
         </Section>
         <Section id="referees" title="Referees" intro="Ask each person before you list them."><div className="sm:col-span-2"><Explain term="referee" /></div>
-          <ListEditor k="referees" noun="Referee" blank={{ name: "", position: "", institution: "", email: "", relation: "" }} render={(e, set) => <>
+          <ListEditor k="referees" noun="Referee" blank={{ id: "", name: "", position: "", institution: "", email: "", relation: "" }} render={(e, set) => <>
             <Input label="Name" value={e.name} onChange={(name) => set({ name })} /><Input label="Position" value={e.position} onChange={(position) => set({ position })} /><Input label="Institution" value={e.institution} onChange={(institution) => set({ institution })} />
             <Input label="Email" type="email" value={e.email} onChange={(email) => set({ email })} /><Input label="How they know you" value={e.relation} onChange={(relation) => set({ relation })} /></>} />
         </Section>
@@ -111,10 +111,10 @@ function Form() {
         <Link className="btn btn-primary mt-4 w-full" href="/eligibility">See my verdicts</Link>
         <div className="mt-5 grid gap-2 border-t border-line pt-4">
           <button className="btn" onClick={download}>Export as JSON</button><button className="btn" onClick={() => file.current?.click()}>Import JSON</button>
-          <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Import JSON file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && (!hasData || confirm("Replace everything saved in this browser with that file?"))) setMsg(importState(await f.text()) ?? "Imported."); }} />
-          <button className="btn" onClick={() => { if (!hasData || confirm("Replace your profile with the fictional demo profile?")) { setProfile(demoProfile()); setMsg("Loaded the fictional demo profile."); } }}>Load demo profile</button>
-          <button className="btn" onClick={() => { if (confirm("Clear your profile? Tracking data stays.")) { setProfile(emptyProfile()); setMsg("Profile cleared."); } }}>Clear profile</button>
-          <button className="btn" onClick={() => { if (confirm("Delete everything FundedPath saved in this browser?")) { clearState(); setMsg("All saved data deleted."); } }}>Delete all data</button>
+          <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Import JSON file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && (!hasData || confirm("Replace everything saved in this browser with that file? A backup of your current data is kept in Settings."))) setMsg(importState(await f.text()) ?? "Imported."); }} />
+          <button className="btn" onClick={() => { if (!hasData || confirm("Replace your profile with the fictional demo profile?")) setMsg(replaceProfile(demoProfile(), "Before loading the demo profile") ?? "Loaded the fictional demo profile.");  }}>Load demo profile</button>
+          <button className="btn" onClick={() => { if (confirm("Clear your profile? Tracking data stays.")) setMsg(replaceProfile(emptyProfile(), "Before clearing the profile") ?? "Profile cleared. A backup is in Settings.");  }}>Clear profile</button>
+          <button className="btn" onClick={() => { if (confirm("Delete everything FundedPath saved in this browser, including backups and stored files? This cannot be undone.")) void deleteEverything().then(() => setMsg("All saved data deleted."));  }}>Delete all data</button>
         </div><p role="status" className="mt-3 text-sm text-mint">{msg}</p></div></aside>
     </div>
   );
