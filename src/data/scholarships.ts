@@ -33,7 +33,7 @@ const KAUST_COMMON = {
   housing: "yes", travel: "yes", insurance: "yes", spouseSupport: "partial",
   spouseNote: "2-bed accommodation for married students; health insurance for eligible dependents living on campus",
   researchFunds: "partial",
-  deadlineDate: "2027-01-03", deadlineNote: "Fall 2027 admission. The page gives no closing time.",
+  deadlineDate: "2027-01-03", deadlineNote: "For Fall 2027 admission.",
   documents: ["University transcripts with grading scale", "CV", "Statement of purpose (about 750 words)", "Contact details of 3 referees", "English test score (if available)", "Passport page copy"],
   refereesNeeded: 3, refereesWhen: "Enter their institutional email addresses in the form; ask them before you apply.",
   verification: "verified", lastVerified: SEED_DATE,

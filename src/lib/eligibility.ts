@@ -19,6 +19,7 @@ const LABELS: Record<RuleId, string> = {
   deadline: "Deadline", citizenship: "Citizenship", level: "Degree target", degree: "Previous degree", background: "Background",
   cgpa: "CGPA", english: "English proof", age: "Age", work: "Work experience", spouse: "Spouse / dependents", budget: "Budget",
 };
+const names = (r: RuleResult[]) => r.map((x) => (x.rule === "cgpa" ? "CGPA" : x.label.toLowerCase())).join(", ");
 const MODULES = ["listening", "reading", "writing", "speaking"] as const;
 type Out = [RuleStatus, string];
 
@@ -167,7 +168,7 @@ export function evaluate(p: Profile, s: Scholarship, now: Date, convert: Convert
   const blocking = pick("fail"), missing = pick("missing"), unknown = pick("unknown");
   if (blocking.length) return { verdict: "Not eligible", summary: blocking[0].reason, rules, blocking, missing, unknown };
   if (missing.length) return { verdict: "Eligible-if", summary: missing[0].reason, rules, blocking, missing, unknown };
-  if (unknown.length) return { verdict: "Eligible-if", summary: `Confirm on the official page: ${unknown.map((u) => u.label.toLowerCase()).join(", ")}.`, rules, blocking, missing, unknown };
+  if (unknown.length) return { verdict: "Eligible-if", summary: `Confirm on the official page: ${names(unknown)}.`, rules, blocking, missing, unknown };
   return { verdict: "Eligible", summary: "You meet every published rule.", rules, blocking, missing, unknown };
 }
 
@@ -191,9 +192,9 @@ export function matchScore(p: Profile, s: Scholarship, e: Eligibility): MatchSco
 export type Tier = "Reach" | "Match" | "Safe";
 /** Classification by margin over published minimums. */
 export function classify(p: Profile, s: Scholarship, e: Eligibility): { tier: Tier; reason: string } {
-  if (e.verdict === "Not eligible") return { tier: "Reach", reason: `Blocked now: ${e.blocking[0].label.toLowerCase()}` };
-  if (e.missing.length) return { tier: "Reach", reason: `Still missing: ${e.missing.map((m) => m.label.toLowerCase()).join(", ")}` };
-  if (e.unknown.length) return { tier: "Reach", reason: `Cannot be called safer until verified: ${e.unknown.map((m) => m.label.toLowerCase()).join(", ")}` };
+  if (e.verdict === "Not eligible") return { tier: "Reach", reason: `Blocked now: ${names([e.blocking[0]])}` };
+  if (e.missing.length) return { tier: "Reach", reason: `Still missing: ${names(e.missing)}` };
+  if (e.unknown.length) return { tier: "Reach", reason: `Cannot be called safer until verified: ${names(e.unknown)}` };
   const thin: string[] = [];
   if (s.cgpaMin !== null && s.cgpaScale && p.cgpa !== null) {
     if (compareCgpa(p.cgpa, p.cgpaScale, s.cgpaMin, s.cgpaScale).converted < s.cgpaMin + s.cgpaScale * 0.1) thin.push("CGPA is less than 10% of the scale above the minimum");
