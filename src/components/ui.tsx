@@ -47,9 +47,9 @@ export function NumberInput({ value, onChange, ...rest }: Omit<InputProps, "valu
     onChange(Math.min(rest.max !== undefined ? Number(rest.max) : Infinity, Math.max(rest.min !== undefined ? Number(rest.min) : -Infinity, n)));
   }} {...rest} />;
 }
-export function Area({ label, hint, value, onChange, rows = 3 }: { label: string; hint?: string; value: string; onChange: (v: string) => void; rows?: number }) {
+export function Area({ label, hint, value, onChange, rows = 3, hideLabel }: { label: string; hideLabel?: boolean; hint?: string; value: string; onChange: (v: string) => void; rows?: number }) {
   const id = useId();
-  return <div><label className="label" htmlFor={id}>{label}</label><textarea id={id} rows={rows} className="field" value={value} aria-describedby={hint ? `${id}h` : undefined} onChange={(e) => onChange(e.target.value)} />{hint && <p id={`${id}h`} className="mt-1 text-xs text-muted">{hint}</p>}</div>;
+  return <div><label className={hideLabel ? "sr-only" : "label"} htmlFor={id}>{label}</label><textarea id={id} rows={rows} className="field" value={value} aria-describedby={hint ? `${id}h` : undefined} onChange={(e) => onChange(e.target.value)} />{hint && <p id={`${id}h`} className="mt-1 text-xs text-muted">{hint}</p>}</div>;
 }
 export function Select({ label, value, onChange, options, hideLabel }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; hideLabel?: boolean }) {
   const id = useId();
