@@ -22,10 +22,18 @@ export function zonedToUtc(date: string, time: string, timeZone: string): Date {
   return new Date(wall - zoneOffset(first, timeZone));
 }
 
+// Time zone arithmetic is slow and a deadline is read many times per screen, so each one is worked out once.
+const instants = new Map<string, { at: Date; exact: boolean }>();
 type DeadlineFacts = Pick<Scholarship, "deadlineDate" | "deadlineTime" | "deadlineTimezone">;
 /** The closing instant. Without a published time, the end of that day in UTC is used and `exact` is false. */
 export function deadlineInstant(s: DeadlineFacts): { at: Date; exact: boolean } | null {
   if (!s.deadlineDate) return null;
+  const key = `${s.deadlineDate}|${s.deadlineTime}|${s.deadlineTimezone}`;
+  let d = instants.get(key);
+  if (!d) instants.set(key, d = readInstant(s as DeadlineFacts & { deadlineDate: string }));
+  return d;
+}
+function readInstant(s: DeadlineFacts & { deadlineDate: string }): { at: Date; exact: boolean } {
   if (s.deadlineTime && s.deadlineTimezone) return { at: zonedToUtc(s.deadlineDate, s.deadlineTime, s.deadlineTimezone), exact: true };
   return { at: zonedToUtc(s.deadlineDate, "23:59", "UTC"), exact: false };
 }

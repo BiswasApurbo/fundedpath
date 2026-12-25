@@ -39,7 +39,13 @@ const BY_PHRASE = new Map(CONCEPTS.flatMap((c) => c.phrases.map((p): [string, Co
 const PHRASES = [...BY_PHRASE.keys()].sort((a, b) => b.length - a.length);
 const STOP = new Set("a an and at for from in of on or the to with scholarship scholarships study studying program programme degree".split(" "));
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/’/g, "'").replace(/[^a-z0-9'+]+/g, " ").trim();
-const textOf = (s: Scholarship) => norm(`${s.name} ${s.university ?? ""} ${s.country} ${s.programme}`).split(" ");
+// Records never change after loading, so their words are split once.
+const texts = new WeakMap<Scholarship, string[]>();
+function textOf(s: Scholarship): string[] {
+  let t = texts.get(s);
+  if (!t) texts.set(s, t = [...new Set(norm(`${s.name} ${s.university ?? ""} ${s.country} ${s.programme}`).split(" "))]);
+  return t;
+}
 
 /** Edit distance where swapping two neighbours counts once. Stops at 3. */
 export function distance(a: string, b: string): number {
@@ -58,14 +64,13 @@ export function buildSearch(all: Scholarship[], q: string): Search {
   let rest = ` ${norm(q)} `;
   const tests: Test[] = [], corrected: Search["corrected"] = [], meanings: Search["meanings"] = [];
   if (!rest.trim()) return { test: () => true, corrected, meanings };
-  const texts = new Map(all.map((s) => [s, textOf(s)]));
-  const says = (s: Scholarship, w: string) => (texts.get(s) ?? textOf(s)).some((x) => x.startsWith(w));
+  const says = (s: Scholarship, w: string) => textOf(s).some((x) => x.startsWith(w));
   const concept = (phrase: string) => { const c = BY_PHRASE.get(phrase)!, words = phrase.split(" "); meanings.push([phrase, c.meaning]); tests.push((s) => c.test(s) || (words.every((w) => w.length > 3) && words.every((w) => says(s, w)))); };
   for (const p of PHRASES) if (rest.includes(` ${p} `)) { rest = rest.replace(` ${p} `, "  "); concept(p); }
   for (const w of rest.split(/\s+/).filter((x) => x && !STOP.has(x))) {
     if (all.some((s) => says(s, w))) { tests.push((s) => says(s, w)); continue; }
     const limit = w.length < 4 ? 0 : w.length < 8 ? 1 : 2;
-    const best = [...new Set([...[...texts.values()].flat(), ...PHRASES.filter((p) => !p.includes(" "))])].filter((v) => v.length > 3 && !STOP.has(v))
+    const best = !limit ? undefined : [...new Set([...all.flatMap(textOf), ...PHRASES.filter((p) => !p.includes(" "))])].filter((v) => v.length > 3 && Math.abs(v.length - w.length) <= limit && !STOP.has(v))
       .map((v) => ({ v, n: distance(w, v) })).filter((x) => x.n <= limit).sort((a, b) => a.n - b.n)[0];
     // Still typing "machi": accept the start of a known phrase.
     const start = best ? undefined : PHRASES.find((p) => w.length > 2 && p.startsWith(w));
