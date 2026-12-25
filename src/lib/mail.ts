@@ -24,6 +24,8 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim().replace(/[.!?]+$/, ""
 const plainName = (n: string) => n.replace(/^\[Demo\]\s*/, "").replace(/^(Dr|Prof|Professor)\.?\s+/i, "");
 const list = (x: string[]) => (x.length < 2 ? x.join("") : `${x.slice(0, -1).join(", ")} and ${x[x.length - 1]}`);
 const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+/** "Trained a model" reads as "I trained a model". Other openings stay as written. */
+const firstPerson = (s: string) => (/^([A-Z][a-z]+ed|Built|Made|Wrote|Ran|Led|Taught)\b/.test(s) ? `I ${lower(s)}` : s);
 const levelName = (l: string) => (l === "PhD" ? "PhD" : "Master's");
 const interests = (p: Profile) => {
   const subs = DOMAINS.flatMap((d) => d.subs).filter((s) => p.subfields.includes(s.id)).slice(0, 3).map((s) => s.label);
@@ -45,11 +47,11 @@ function firstContact(p: Profile, prof: Professor, s: Scholarship | null | undef
   const work: string[] = [];
   if (proj) {
     const did = clean(proj.description), res = clean(proj.result);
-    work.push(`One project I would like to mention is “${clean(proj.title)}”.${did && wordCount(did) <= 28 ? ` ${did}.` : ""}${res && wordCount(res) <= 20 ? ` The result: ${lower(res)}.` : ""}`);
+    work.push(`One project I would like to mention is “${clean(proj.title)}”.${did && wordCount(did) <= 28 ? ` ${firstPerson(did)}.` : ""}${res && wordCount(res) <= 20 ? ` The result: ${lower(res)}.` : ""}`);
   } else if (pub) work.push(`My publication “${clean(pub.title)}” is the closest example of my work so far.`);
 
   const intro = `My name is ${clean(p.name)}. ${degreeLine(p)}, and I am looking for a supervisor for ${level === "PhD" ? "PhD" : "Master's"} study.`;
-  const why = `I am writing because of your recent paper, “${clean(paper.title)}” (${paper.year}). ${onTopic ? `It is close to my own interests, which are ${interests(p)}.` : `My own interests are ${interests(p)}, and I would like to learn how they could connect to your work.`}`;
+  const why = `I am writing because of your recent paper, “${paper.title.trim().replace(/\.$/, "")}” (${paper.year}). ${onTopic ? `It is close to my own interests, which are ${interests(p)}.` : `My own interests are ${interests(p)}, and I would like to learn how they could connect to your work.`}`;
   const ask = "May I ask whether you expect to take new students for the coming intake, and whether my background could suit your group?";
   const close = "Thank you for your time.";
   const paras: Record<"intro" | "why" | "work" | "plan" | "ask", string[]> = { intro: [intro], why: [why], work, plan: [], ask: [ask] };
