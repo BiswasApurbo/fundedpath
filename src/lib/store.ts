@@ -26,6 +26,7 @@ export const stateSchema = z.object({
   outreach: z.record(z.string(), z.object({
     status: z.enum(OUTREACH_STATUSES), emailedOn: z.string().default(""), followUpDue: z.string().default(""), scholarshipId: z.string().default(""),
   })).default({}),
+  drafts: z.record(z.string(), z.object({ subject: z.string(), body: z.string() })).default({}),
   costs: z.record(z.string(), z.object({ living: z.number().nullable(), insurance: z.number().nullable() })).default({}),
 });
 export type AppState = z.infer<typeof stateSchema>;
