@@ -12,7 +12,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
   { label: "Decide", items: [{ href: "/costs", label: "Costs", module: "cost" }, { href: "/offers", label: "Offers", module: "offers" }, { href: "/visa", label: "Visa and departure", module: "visa" }] },
   { label: "More", items: [{ href: "/review", label: "Sources and data quality" }, { href: "/settings", label: "Settings and backups" }] },
 ];
-export const READY = new Set(["/scholarships", "/eligibility", "/professors", "/compare", "/cv", "/mail", "/review", "/settings"]);
+export const READY = new Set(["/scholarships", "/eligibility", "/professors", "/compare", "/documents", "/referees", "/cv", "/mail", "/review", "/settings"]);
 const isAt = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 const itemClass = (on: boolean) => `block rounded-md px-3 py-2 text-sm ${on ? "bg-raised font-semibold text-mint" : "text-muted hover:text-text"}`;
 

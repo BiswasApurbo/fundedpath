@@ -2,14 +2,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { countdown, formatDate, lastSafeStart } from "@/lib/deadline";
+import { checklist, isDone } from "@/lib/documents";
 import { tagLabel } from "@/lib/domains";
 import { classify, evaluate, matchScore, needsEnglishTest } from "@/lib/eligibility";
 import { computeFunding, estimateCost } from "@/lib/funding";
 import { ieltsOverall } from "@/lib/profile";
 import { makeConvert, useMoney, useRates } from "@/lib/rates";
-import { setApp, toggleCompare, toggleDoc, toggleShortlist, setCosts, useAppState } from "@/lib/store";
+import { setApp, toggleCompare, toggleShortlist, setCosts, useAppState } from "@/lib/store";
 import type { Conditional, Scholarship, YesNo } from "@/lib/types";
-import { Check, Chip, Client, Explain, FundingChip, NotVerified, NumberInput, VerifyChip } from "./ui";
+import { Checklist } from "./documents";
+import { Chip, Client, Explain, FundingChip, NotVerified, NumberInput, VerifyChip } from "./ui";
 import { RefreshButton } from "./refresh-button";
 import { RuleList, VerdictChip } from "./verdict";
 
@@ -36,7 +38,7 @@ function Body({ s }: { s: Scholarship }) {
   const elig = useMemo(() => evaluate(profile, s, now, makeConvert(rates), own), [profile, s, now, rates, own]);
   const funding = computeFunding(s), match = matchScore(profile, s, elig), tier = classify(profile, s, elig), c = countdown(s, now);
   const safe = lastSafeStart(s, now, needsEnglishTest(elig));
-  const ticked = (st.docs[s.id] ?? []).filter((d) => s.documents.includes(d));
+  const ticked = checklist(s, st, now).filter(isDone);
   const color = { covered: "bg-mint", partial: "bg-sky", "not-covered": "bg-coral", unknown: "bg-line" };
   const words = { covered: "Covered", partial: "Partial", "not-covered": "Not covered", unknown: "Not verified" };
   const cost = estimateCost(s, own);
@@ -85,6 +87,6 @@ function Body({ s }: { s: Scholarship }) {
       {st.apps[s.id] ? <Link className="btn" href="/tracker">Tracked: {st.apps[s.id].status}</Link> : <button className="btn" onClick={() => setApp(s.id, {})}>Track this application</button>}
       <button className="btn" aria-pressed={st.compare.includes(s.id)} disabled={!st.compare.includes(s.id) && st.compare.length >= 3} onClick={() => toggleCompare(s.id)}>{st.compare.includes(s.id) ? "✓ Comparing" : st.compare.length >= 3 ? "Compare list is full" : "Add to compare"}</button>
       {settings.modules.mail && <Link className="btn" href={`/mail?scholarship=${s.id}`}>Draft supervisor email</Link>}{settings.modules.cv && <Link className="btn" href={`/cv?scholarship=${s.id}`}>Tailor CV for this</Link>}</div>
-    <div className="border-t border-line pt-4"><h2 className="font-semibold">Documents{s.documents.length > 0 && ` (${ticked.length}/${s.documents.length})`}</h2>{s.documents.length ? <div className="mt-2 space-y-1">{s.documents.map((d) => <Check key={d} label={d} checked={ticked.includes(d)} onChange={() => toggleDoc(s.id, d)} />)}</div> : <p className="mt-1 text-sm text-muted">Not verified. See the official page.</p>}</div>
+    <div className="border-t border-line pt-4"><h2 className="font-semibold">Documents{s.documents.length > 0 && ` (${ticked.length}/${s.documents.length})`}</h2><div className="mt-2"><Checklist s={s} /></div>{settings.modules.vault && s.documents.length > 0 && <Link className="link mt-2 inline-block text-sm" href="/documents">Open my documents</Link>}</div>
   </div></aside></div>;
 }

@@ -22,7 +22,7 @@ function Builder({ all, initial }: { all: Scholarship[]; initial: string }) {
   const [now] = useState(() => new Date());
   const s = all.find((x) => x.id === target);
   const r = useMemo(() => {
-    const words = s ? scholarshipKeywords(s, profile.domain) : [];
+    const words = s ? scholarshipKeywords(s, profile.domain, profile.subfields) : [];
     const cv = buildCv(tailor(profile, words), template);
     return { words, cv, cover: coverage(cv, words), odd: unsupportedInPdf(cvText(cv)) };
   }, [profile, s, template]);

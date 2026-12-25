@@ -4,33 +4,35 @@ import { useState } from "react";
 import { DAY } from "@/lib/deadline";
 import { flagClaims, MAIL_TEMPLATES, mailWarnings, renderMail, wordCount, type MailKind } from "@/lib/mail";
 import { matchProfessor } from "@/lib/professor-match";
+import { workKey } from "@/lib/referees";
 import { OUTREACH_STATUSES, setOutreach, update, useAppState } from "@/lib/store";
 import type { Professor, Scholarship } from "@/lib/types";
 import { STATUS_LABEL } from "./professors";
 import { Area, Client, Empty, Input, ModuleGate, PageTitle, Select } from "./ui";
 
-type Props = { profs: Professor[]; all: Scholarship[]; initial: { scholarship: string; professor: string } };
+type Props = { profs: Professor[]; all: Scholarship[]; initial: { scholarship: string; professor: string; kind: string; referee: string } };
 export function MailWriter(props: Props) {
   return <><PageTitle title="Mail writer">Drafts from your profile and the records here. FundedPath cannot send email: you copy the draft or open it in your own mail app.</PageTitle><Client><ModuleGate module="mail"><Writer {...props} /><Tracker profs={props.profs} /></ModuleGate></Client></>;
 }
 function Writer({ profs, all, initial }: Props) {
-  const { profile, settings, outreach, drafts } = useAppState();
+  const { profile, settings, outreach, drafts, refereeWork } = useAppState();
   const [now] = useState(() => new Date());
   const people = profs.filter((p) => settings.showDemo || !p.isDemo).map((p) => ({ p, score: matchProfessor(profile, p, now).score })).sort((a, b) => b.score - a.score).map((x) => x.p);
   const programmes = all.filter((s) => settings.showDemo || !s.isDemo);
-  const [kind, setKind] = useState<MailKind>("first-contact");
+  const [kind, setKind] = useState<MailKind>(Object.hasOwn(MAIL_TEMPLATES, initial.kind) ? (initial.kind as MailKind) : "first-contact");
   const [profId, setProf] = useState(() => {
     const target = programmes.find((s) => s.id === initial.scholarship);
     return people.find((p) => p.id === initial.professor)?.id ?? (target ? people.find((p) => p.university === target.university)?.id : "") ?? "";
   });
   const [schId, setSch] = useState(programmes.some((s) => s.id === initial.scholarship) ? initial.scholarship : "");
-  const [refIdx, setRef] = useState("0");
+  const [refIdx, setRef] = useState(profile.referees[Number(initial.referee)] ? initial.referee : "0");
   const [msg, setMsg] = useState("");
   const needs = MAIL_TEMPLATES[kind].needs as readonly string[];
   const professor = needs.includes("professor") ? profs.find((p) => p.id === profId) : null;
   const scholarship = all.find((s) => s.id === schId) ?? null;
   const referee = needs.includes("referee") ? profile.referees[Number(refIdx)] : null;
-  const ctx = { professor, scholarship, referee, emailedOn: professor ? outreach[professor.id]?.emailedOn : "" };
+  const due = scholarship && referee ? refereeWork[workKey(scholarship.id, referee.id)]?.due : "";
+  const ctx = { professor, scholarship, referee, due, emailedOn: professor ? outreach[professor.id]?.emailedOn : "" };
   const result = renderMail(kind, profile, ctx, now);
   const key = [kind, professor?.id ?? "", schId, referee ? refIdx : ""].join("|");
   const edited = drafts[key];

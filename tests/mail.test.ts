@@ -29,7 +29,7 @@ describe("mail drafts", () => {
     for (const kind of Object.keys(MAIL_TEMPLATES) as MailKind[]) for (const scholarship of all) {
       const c = { professor: PROFESSORS[0], scholarship, referee: p.referees[0], emailedOn: "2026-12-10" };
       const r = renderMail(kind, p, c, now);
-      if (!r.ok) { expect(kind).toBe("referee"); expect(scholarship.deadlineDate).toBeNull(); continue; }
+      if (!r.ok) { expect(["referee", "referee-reminder"]).toContain(kind); expect(scholarship.deadlineDate).toBeNull(); continue; }
       expect(`${r.draft.subject}\n${r.draft.body}`).not.toMatch(BAD);
       expect(flagClaims(r.draft.body, p, c), `${kind} ${scholarship.id}`).toEqual([]);
     }

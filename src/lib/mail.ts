@@ -11,11 +11,12 @@ export const MAIL_TEMPLATES = {
   "thank-you": { label: "Supervisor: thank you", needs: ["professor"] },
   admission: { label: "Admission office question", needs: ["scholarship"] },
   referee: { label: "Referee request", needs: ["scholarship", "referee"] },
+  "referee-reminder": { label: "Referee reminder", needs: ["scholarship", "referee"] },
   moi: { label: "MOI certificate request", needs: [] },
   "fee-waiver": { label: "Fee waiver request", needs: ["scholarship"] },
 } as const satisfies Record<string, { label: string; needs: readonly ("professor" | "scholarship" | "referee")[] }>;
 export type MailKind = keyof typeof MAIL_TEMPLATES;
-export interface MailContext { professor?: Professor | null; scholarship?: Scholarship | null; referee?: Profile["referees"][number] | null; emailedOn?: string }
+export interface MailContext { professor?: Professor | null; scholarship?: Scholarship | null; referee?: Profile["referees"][number] | null; emailedOn?: string; due?: string }
 export interface Draft { to: string; subject: string; body: string }
 export type MailResult = { ok: true; draft: Draft } | { ok: false; missing: string[] };
 
@@ -92,7 +93,7 @@ export function renderMail(kind: MailKind, p: Profile, c: MailContext, now: Date
     if (prof) need(prof.papers.length, "a recent paper on this professor's record");
   }
   if (kind === "moi" || kind === "referee") need(degreeLine(p), "a degree and institution in Education");
-  if (kind === "referee" && s) need(s.deadlineDate, "a verified deadline on this scholarship");
+  if ((kind === "referee" || kind === "referee-reminder") && s) need(s.deadlineDate || c.due, "a verified deadline on this scholarship");
   if (missing.length) return { ok: false, missing };
 
   const bye = signOff(p), me = clean(p.name);
@@ -123,6 +124,9 @@ export function renderMail(kind: MailKind, p: Profile, c: MailContext, now: Date
       `I hope you are well. I am applying for the ${sName}, and I would be grateful if you could write a recommendation letter for me.${r!.relation ? ` I am asking you because you know me as my ${lower(clean(r!.relation))}.` : ""}`,
       `The application closes on ${formatDate(s!.deadlineDate!)}.${s!.refereesWhen ? ` The programme says: “${clean(s!.refereesWhen)}.”` : ""} The official page is ${s!.sourceUrl}`,
       "I can send my CV, transcript and a short summary of the work I did with you. If you are too busy or would prefer not to, please tell me and I will ask someone else.", "Thank you for considering it.");
+    case "referee-reminder": return mail(r!.email, `Reminder: recommendation letter for the ${sName}`, `Dear ${clean(r!.name)},`,
+      `Thank you again for supporting my application for the ${sName}. This is a short reminder that ${c.due ? `I hope to have the letter submitted by ${formatDate(c.due)}` : `the application closes on ${formatDate(s!.deadlineDate!)}`}.`,
+      `If the letter has already been sent, please ignore this message.${s!.refereesWhen ? ` For reference, the programme says: “${clean(s!.refereesWhen)}.”` : ""} I can resend my CV, transcript or the instructions if that helps.`, "Thank you for your time.");
     case "moi": {
       const e = p.education.find((x) => x.degree && x.institution)!;
       return mail("", `Request for a Medium of Instruction certificate: ${me}`, "Dear Registrar,", `I request a Medium of Instruction (MOI) certificate for my ${clean(e.degree)} at ${clean(e.institution)}. I need it as proof of English for ${s ? `my application to the ${sName}` : "applications to universities abroad"}.`,
@@ -142,7 +146,7 @@ const CLAIMS = /\b(awards?|awarded|won|winner|medal|prize|first[- ]class|top \d+
 /** Statements about the writer that their profile does not support. A reading aid: it cannot judge meaning. */
 export function flagClaims(body: string, p: Profile, c: MailContext): { sentence: string; why: string }[] {
   const overall = ieltsOverall(p.ielts);
-  const context = JSON.stringify([c.professor ?? "", c.scholarship ?? "", c.referee ?? "", c.scholarship?.deadlineDate ? formatDate(c.scholarship.deadlineDate) : "", c.emailedOn ? formatDate(c.emailedOn) : ""]).toLowerCase();
+  const context = JSON.stringify([c.professor ?? "", c.scholarship ?? "", c.referee ?? "", c.scholarship?.deadlineDate ? formatDate(c.scholarship.deadlineDate) : "", c.emailedOn ? formatDate(c.emailedOn) : "", c.due ? formatDate(c.due) : ""]).toLowerCase();
   const mine = `${JSON.stringify(p)} ${overall?.toFixed(1) ?? ""} ${p.subfields.map(tagLabel).join(" ")} ${tagLabel(p.domain)}`.toLowerCase();
   const inText = (t: string, hay: string) => new RegExp(`(^|[^a-z0-9.])${t.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(hay);
   const out: { sentence: string; why: string }[] = [];

@@ -55,8 +55,8 @@ export function Select({ label, value, onChange, options, hideLabel }: { label: 
   const id = useId();
   return <div><label className={hideLabel ? "sr-only" : "label"} htmlFor={id}>{label}</label><select id={id} className="field" value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
 }
-export function Check({ label, checked, onChange, hint }: { label: React.ReactNode; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
-  return <label className="flex min-h-8 items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-mint" checked={checked} onChange={(e) => onChange(e.target.checked)} /><span>{label}{hint && <span className="block text-xs text-muted">{hint}</span>}</span></label>;
+export function Check({ label, checked, onChange, hint, disabled }: { label: React.ReactNode; checked: boolean; onChange: (v: boolean) => void; hint?: string; disabled?: boolean }) {
+  return <label className="flex min-h-8 items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-mint" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><span>{label}{hint && <span className="block text-xs text-muted">{hint}</span>}</span></label>;
 }
 /** English term, with a simple Bangla explanation when that setting is on. */
 export function Explain({ term }: { term: Term }) {

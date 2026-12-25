@@ -38,7 +38,7 @@ const shape = {
   outreach: rec(z.object({ status: z.enum(OUTREACH_STATUSES), emailedOn: str(), followUpDue: str(), scholarshipId: str() })),
   drafts: rec(z.object({ subject: z.string(), body: z.string() })),
   costs: rec(z.object({ living: num(), insurance: num(), tuition: num(), visa: num(), travel: num(), currency: str() })),
-  vault: list(z.object({ id: z.string(), kind: z.enum(DOC_KINDS), name: z.string(), expiresOn: str(), note: str(), addedOn: str(), file: d(z.nullable(fileInfo), null) })),
+  vault: list(z.object({ id: z.string(), kind: z.enum(DOC_KINDS), name: z.string(), expiresOn: str(), note: str(), addedOn: str(), forIds: list(z.string()), file: d(z.nullable(fileInfo), null) })),
   refereeWork: rec(z.object({ askedOn: str(), due: str(), given: list(z.string()), remindedOn: str() })),
   statements: rec(z.object({ sections: rec(z.string()), target: num(), versions: list(z.object({ at: z.string(), label: z.string(), sections: z.record(z.string(), z.string()) })) })),
   interviews: rec(z.object({ notes: rec(z.string()), done: list(z.string()) })),
