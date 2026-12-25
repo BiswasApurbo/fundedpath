@@ -1,0 +1,66 @@
+"use client";
+import Link from "next/link";
+import { useId } from "react";
+import type { FundingVerdict } from "@/lib/funding";
+import { GLOSSARY, type Term } from "@/lib/glossary";
+import { useAppState, useHydrated, type Settings } from "@/lib/store";
+import type { VerificationStatus } from "@/lib/types";
+
+const TONES = { mint: "bg-mint-dim text-mint", amber: "bg-amber-dim text-amber", coral: "bg-coral-dim text-coral", sky: "bg-sky-dim text-sky", plain: "bg-raised text-muted" };
+export type Tone = keyof typeof TONES;
+export const Chip = ({ tone = "plain", children }: { tone?: Tone; children: React.ReactNode }) => <span className={`chip ${TONES[tone]}`}>{children}</span>;
+
+export const FundingChip = ({ verdict }: { verdict: FundingVerdict }) =>
+  <Chip tone={verdict === "Fully Funded" ? "mint" : verdict === "Partially Funded" ? "sky" : verdict === "Self-Funded" ? "amber" : "plain"}>{verdict === "Not verified" ? "Funding not verified" : verdict}</Chip>;
+const VERIFY: Record<VerificationStatus, [Tone, string]> = {
+  verified: ["mint", "Verified"], stale: ["amber", "Stale: re-check"], "change-flagged": ["coral", "Source changed"], unverified: ["plain", "Unverified: verify before applying"],
+};
+export const VerifyChip = ({ status }: { status: VerificationStatus }) => <Chip tone={VERIFY[status][0]}>{VERIFY[status][1]}</Chip>;
+
+export function PageTitle({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
+  return <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div className="max-w-2xl"><h1 className="text-3xl font-bold tracking-tight">{title}</h1>{children && <p className="mt-2 text-muted">{children}</p>}</div>{action}</div>;
+}
+/** Renders browser-only content after hydration. */
+export function Client({ children }: { children: React.ReactNode }) {
+  return useHydrated() ? <>{children}</> : <p role="status" className="py-16 text-center text-muted">Loading your saved data…</p>;
+}
+export function ModuleGate({ module, children }: { module: keyof Settings["modules"]; children: React.ReactNode }) {
+  const { settings } = useAppState();
+  if (settings.modules[module]) return <>{children}</>;
+  return <Empty title="This module is turned off" action={<Link className="btn" href="/settings">Open settings</Link>}>You can turn it back on in Settings.</Empty>;
+}
+export function Empty({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
+  return <div className="panel py-10 text-center"><h2 className="text-lg font-semibold">{title}</h2>{children && <p className="mx-auto mt-2 max-w-md text-muted">{children}</p>}{action && <div className="mt-4 flex justify-center gap-2">{action}</div>}</div>;
+}
+
+type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange"> & { label: string; hint?: string; onChange: (v: string) => void };
+export function Input({ label, hint, onChange, ...rest }: InputProps) {
+  const id = useId();
+  return <div><label className="label" htmlFor={id}>{label}</label><input id={id} className="field" aria-describedby={hint ? `${id}h` : undefined} onChange={(e) => onChange(e.target.value)} {...rest} />{hint && <p id={`${id}h`} className="mt-1 text-xs text-muted">{hint}</p>}</div>;
+}
+export function NumberInput({ value, onChange, ...rest }: Omit<InputProps, "value" | "onChange"> & { value: number | null; onChange: (v: number | null) => void }) {
+  return <Input type="number" value={value ?? ""} onChange={(v) => {
+    const n = v === "" ? null : Number(v);
+    if (n === null) return onChange(null);
+    if (!Number.isFinite(n)) return;
+    onChange(Math.min(rest.max !== undefined ? Number(rest.max) : Infinity, Math.max(rest.min !== undefined ? Number(rest.min) : -Infinity, n)));
+  }} {...rest} />;
+}
+export function Area({ label, hint, value, onChange, rows = 3 }: { label: string; hint?: string; value: string; onChange: (v: string) => void; rows?: number }) {
+  const id = useId();
+  return <div><label className="label" htmlFor={id}>{label}</label><textarea id={id} rows={rows} className="field" value={value} aria-describedby={hint ? `${id}h` : undefined} onChange={(e) => onChange(e.target.value)} />{hint && <p id={`${id}h`} className="mt-1 text-xs text-muted">{hint}</p>}</div>;
+}
+export function Select({ label, value, onChange, options, hideLabel }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; hideLabel?: boolean }) {
+  const id = useId();
+  return <div><label className={hideLabel ? "sr-only" : "label"} htmlFor={id}>{label}</label><select id={id} className="field" value={value} onChange={(e) => onChange(e.target.value)}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
+}
+export function Check({ label, checked, onChange, hint }: { label: React.ReactNode; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+  return <label className="flex min-h-8 items-start gap-3 text-sm"><input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-mint" checked={checked} onChange={(e) => onChange(e.target.checked)} /><span>{label}{hint && <span className="block text-xs text-muted">{hint}</span>}</span></label>;
+}
+/** English term, with a simple Bangla explanation when that setting is on. */
+export function Explain({ term }: { term: Term }) {
+  const { settings } = useAppState();
+  if (!settings.bangla) return null;
+  return <span lang="bn" className="mt-1 block text-sm font-normal leading-relaxed text-sky">{GLOSSARY[term].bn}</span>;
+}
+export const NotVerified = () => <span className="text-muted italic">Not verified</span>;

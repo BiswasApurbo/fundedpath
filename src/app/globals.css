@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0c1311; --color-panel: #131c19; --color-raised: #1b2723; --color-line: #2c3b35;
+  --color-text: #e9f0eb; --color-muted: #a3b3ab; --color-mint: #6fdcae; --color-mint-dim: #17392d;
+  --color-amber: #f2bd6a; --color-amber-dim: #3a2d14; --color-coral: #f58f80; --color-coral-dim: #3f1f1b; --color-sky: #92c7f0; --color-sky-dim: #182f40;
+  --font-sans: var(--font-body), var(--font-bangla), system-ui, sans-serif;
+  --font-display: var(--font-heading), var(--font-body), system-ui, sans-serif;
+}
+:root { color-scheme: dark; }
+body { background: var(--color-ink); color: var(--color-text); font-family: var(--font-sans); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+:focus-visible { outline: 2px solid var(--color-mint); outline-offset: 2px; border-radius: 4px; }
+button, select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+@layer components {
+  .panel { @apply rounded-xl border border-line bg-panel p-4 sm:p-5; }
+  .field { @apply w-full min-h-10 rounded-lg border border-line bg-ink px-3 py-2 text-sm text-text placeholder:text-muted/70; }
+  .label { @apply mb-1 block text-sm font-medium text-text; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-raised px-4 py-2 text-sm font-medium text-text hover:border-muted; }
+  .btn-primary { @apply border-mint bg-mint text-ink hover:border-text; }
+  .link { @apply text-mint underline underline-offset-2 hover:text-text; }
+  .chip { @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+@media print { header, footer, nav, .no-print { display: none !important; } }

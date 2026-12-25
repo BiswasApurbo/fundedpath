@@ -1,0 +1,145 @@
+// Postgres: change `provider` below to "postgresql" (and use the pg adapter in src/lib/db.ts).
+// No SQLite-only types are used. Turso needs no change here: it speaks SQLite.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Scholarship {
+  id                   String    @id // slug
+  isDemo               Boolean   @default(false)
+  name                 String
+  university           String?
+  country              String
+  programme            String
+  degreeLevel          String // MSc | PhD
+  studyMode            String? // thesis | coursework | either
+  domainTags           Json // string[]; ["all"] = any domain
+  sourceUrl            String
+  extraSourceUrls      Json // string[]
+  portalUrl            String?
+
+  citizenships         Json? // ["all"] | string[] | null = not verified
+  excludedCitizenships Json // string[]
+  requiredDegree       String? // bachelor | master
+  requiredBackground   Json? // domain ids | ["all"] | null
+  backgroundNote       String?
+  cgpaMin              Float?
+  cgpaScale            Float?
+  cgpaNote             String?
+  ageMax               Int? // inclusive
+  ageRefDate           String? // yyyy-mm-dd
+  ageNote              String?
+  workMinHours         Int?
+  workMinYears         Float?
+  workNote             String?
+  noRequirement        Json // rules the official list was read for and does not contain
+
+  ieltsOverall         Float?
+  ieltsListening       Float?
+  ieltsReading         Float?
+  ieltsWriting         Float?
+  ieltsSpeaking        Float?
+  toeflAlternative     String?
+  moiAccepted          String? // yes | no | conditional
+  moiNote              String?
+  englishDegreeAccepted String? // yes | no | conditional
+  scoreAfterDeadline   String? // yes | no
+  englishNote          String?
+
+  feeType              String? // free | paid | waivable
+  feeAmount            Float?
+  feeCurrency          String?
+  feeNote              String?
+  tuitionCoverage      Float? // percent
+  stipendProvided      Boolean?
+  stipendAmount        Float?
+  stipendCurrency      String?
+  stipendPeriod        String? // month | year
+  stipendNote          String?
+  housing              String? // yes | no | partial
+  travel               String?
+  insurance            String?
+  spouseSupport        String?
+  spouseNote           String?
+  researchFunds        String?
+  yearlyTuition        Float?
+  yearlyLiving         Float?
+  yearlyInsurance      Float?
+  costCurrency         String?
+  costNote             String?
+
+  deadlineDate         String? // yyyy-mm-dd
+  deadlineTime         String? // HH:mm
+  deadlineTimezone     String? // IANA
+  deadlineNote         String?
+  supervisorRequired   Boolean?
+  oneSupervisorOnly    Boolean?
+  documents            Json // string[]
+  refereesNeeded       Int?
+  refereesWhen         String?
+
+  verification         String // verified | change-flagged | stale | unverified
+  lastVerified         String? // ISO date
+  verificationNote     String?
+
+  history              ChangeEntry[]
+  admitted             AdmittedProfile[]
+  source               SourceState?
+}
+
+model ChangeEntry {
+  id            Int         @id @default(autoincrement())
+  scholarshipId String
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  at            String
+  kind          String // created | flagged | approved | dismissed
+  summary       String
+}
+
+model AdmittedProfile {
+  id            Int         @id @default(autoincrement())
+  scholarshipId String
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  isDemo        Boolean     @default(false)
+  degree        String
+  cgpaRange     String
+  englishScore  String
+  publications  Int?
+  outcome       String
+  year          Int
+  sourceUrl     String?
+}
+
+model SourceState {
+  scholarshipId String      @id
+  scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
+  hash          String?
+  lineHashes    Json // baseline line hashes; the page text itself is never stored
+  pendingHash   String?
+  pendingLines  Json?
+  diffSummary   String?
+  lastCheckedAt String?
+  lastResult    String? // baseline | unchanged | changed | unreachable
+  lastError     String?
+}
+
+model Professor {
+  id           String  @id
+  isDemo       Boolean @default(false)
+  name         String
+  university   String
+  country      String
+  department   String
+  tags         Json
+  profileUrl   String
+  labUrl       String?
+  email        String?
+  openAlexId   String?
+  papers       Json // {title, year, url}[]
+  lastVerified String?
+}
