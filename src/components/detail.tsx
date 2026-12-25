@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { countdown, formatDate, lastSafeStart } from "@/lib/deadline";
 import { tagLabel } from "@/lib/domains";
-import { classify, evaluate, matchScore } from "@/lib/eligibility";
+import { classify, evaluate, matchScore, needsEnglishTest } from "@/lib/eligibility";
 import { computeFunding, estimateCost } from "@/lib/funding";
+import { ieltsOverall } from "@/lib/profile";
 import { makeConvert, useMoney, useRates } from "@/lib/rates";
 import { setApp, toggleCompare, toggleDoc, toggleShortlist, update, useAppState } from "@/lib/store";
 import type { Conditional, Scholarship, YesNo } from "@/lib/types";
@@ -34,8 +35,7 @@ function Body({ s }: { s: Scholarship }) {
   const own = st.costs[s.id];
   const elig = useMemo(() => evaluate(profile, s, now, makeConvert(rates), own), [profile, s, now, rates, own]);
   const funding = computeFunding(s), match = matchScore(profile, s, elig), tier = classify(profile, s, elig), c = countdown(s, now);
-  const needsTest = elig.rules.some((r) => r.rule === "english" && r.status === "missing" && /IELTS|Retake/.test(r.reason));
-  const safe = lastSafeStart(s, now, needsTest);
+    const safe = lastSafeStart(s, now, needsEnglishTest(elig));
   const ticked = (st.docs[s.id] ?? []).filter((d) => s.documents.includes(d));
   const color = { covered: "bg-mint", partial: "bg-sky", "not-covered": "bg-coral", unknown: "bg-line" };
   const words = { covered: "Covered", partial: "Partial", "not-covered": "Not covered", unknown: "Not verified" };
@@ -57,8 +57,9 @@ function Body({ s }: { s: Scholarship }) {
         <li className="flex justify-between py-2 font-semibold"><span>Estimated total for you</span><span>{cost.net === null || !cost.currency ? "Cannot be estimated yet" : money(cost.net, cost.currency)}</span></li></ul>
       {cost.currency && <div className="mt-4 grid gap-4 sm:grid-cols-2"><NumberInput label={`Your own living cost figure (${cost.currency} a year)`} min={0} value={own?.living ?? null} onChange={(living) => setCost({ living })} hint="Used instead of ours for the estimate and your verdict." /><NumberInput label={`Your own insurance figure (${cost.currency} a year)`} min={0} value={own?.insurance ?? null} onChange={(insurance) => setCost({ insurance })} /></div>}</section>}
     <section className="panel"><H>English proof</H>
-      <div className="overflow-x-auto"><table className="w-full min-w-md text-sm"><caption className="sr-only">IELTS minimums and your scores</caption><thead><tr className="text-left text-muted"><th className="py-2 font-medium">IELTS</th>{["Overall", "Listening", "Reading", "Writing", "Speaking"].map((h) => <th key={h} className="py-2 font-medium">{h}</th>)}</tr></thead>
-        <tbody><tr className="border-t border-line"><th className="py-2 text-left font-medium">Minimum</th>{[s.ieltsOverall, s.ieltsListening, s.ieltsReading, s.ieltsWriting, s.ieltsSpeaking].map((v, i) => <td key={i} className="py-2">{v !== null ? v.toFixed(1) : s.noRequirement.includes("english") ? "None" : <NotVerified />}</td>)}</tr></tbody></table></div>
+      <div className="relative overflow-x-auto"><table className="w-full min-w-md text-sm"><caption className="sr-only">IELTS minimums and your scores</caption><thead><tr className="text-left text-muted"><th className="py-2 font-medium">IELTS</th>{["Overall", "Listening", "Reading", "Writing", "Speaking"].map((h) => <th key={h} className="py-2 font-medium">{h}</th>)}</tr></thead>
+        <tbody><tr className="border-t border-line"><th className="py-2 text-left font-medium">Minimum</th>{[s.ieltsOverall, s.ieltsListening, s.ieltsReading, s.ieltsWriting, s.ieltsSpeaking].map((v, i) => <td key={i} className="py-2">{v !== null ? v.toFixed(1) : s.noRequirement.includes("english") ? "None" : <NotVerified />}</td>)}</tr>
+        {ieltsOverall(profile.ielts) !== null && <tr className="border-t border-line"><th className="py-2 text-left font-medium">You</th>{[ieltsOverall(profile.ielts), profile.ielts.listening, profile.ielts.reading, profile.ielts.writing, profile.ielts.speaking].map((v, i) => { const min = [s.ieltsOverall, s.ieltsListening, s.ieltsReading, s.ieltsWriting, s.ieltsSpeaking][i]; const low = min !== null && v! < min; return <td key={i} className={`py-2 ${min === null ? "" : low ? "text-coral" : "text-mint"}`}>{v!.toFixed(1)}{low && <span className="block text-xs">too low</span>}</td>; })}</tr>}</tbody></table></div>
       <dl className="mt-2"><Row label="TOEFL alternative">{s.toeflAlternative ?? <NotVerified />}</Row><Row label={<>MOI accepted<Explain term="moi" /></>}>{yn(s.moiAccepted)}{s.moiNote && `. ${s.moiNote}`}</Row><Row label="English-medium degree accepted">{yn(s.englishDegreeAccepted)}</Row><Row label="Score after the deadline">{yn(s.scoreAfterDeadline)}</Row>{s.englishNote && <Row label="Note">{s.englishNote}</Row>}</dl></section>
     <section className="panel"><H>Programme rules</H><dl>
       <Row label={<>Study type<Explain term="thesis" /></>}>{s.studyMode === null ? <NotVerified /> : { thesis: "Thesis-based", coursework: "Coursework", either: "Thesis or coursework" }[s.studyMode]}</Row>

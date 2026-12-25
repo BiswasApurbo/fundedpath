@@ -1,0 +1,15 @@
+{
+  "projects": [
+    {
+      "title": "FundedPath",
+      "slug": "fundedpath",
+      "summary": "A scholarship platform that checks a student's profile against sourced programme rules and shows the reason behind every verdict.",
+      "description": "Students enter one profile and get eligibility verdicts, a funding breakdown, gap analysis, professor matches, CV exports, email drafts and an application tracker. Facts that no official page confirmed are shown as \"Not verified\". An hourly job compares official pages with the last reviewed version and flags changes for a person to check.",
+      "tech": ["Next.js", "TypeScript", "Tailwind CSS", "Prisma", "SQLite", "Vitest", "GitHub Actions"],
+      "repository": "https://github.com/BiswasApurbo/fundedpath",
+      "liveUrl": null,
+      "status": "v1",
+      "year": 2026
+    }
+  ]
+}

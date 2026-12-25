@@ -19,7 +19,7 @@ const LABELS: Record<RuleId, string> = {
   deadline: "Deadline", citizenship: "Citizenship", level: "Degree target", degree: "Previous degree", background: "Background",
   cgpa: "CGPA", english: "English proof", age: "Age", work: "Work experience", spouse: "Spouse / dependents", budget: "Budget",
 };
-const names = (r: RuleResult[]) => r.map((x) => (x.rule === "cgpa" ? "CGPA" : x.label.toLowerCase())).join(", ");
+const names = (r: RuleResult[]) => r.map((x) => (x.rule === "cgpa" ? "CGPA" : x.rule === "english" ? "English proof" : x.label.toLowerCase())).join(", ");
 const MODULES = ["listening", "reading", "writing", "speaking"] as const;
 type Out = [RuleStatus, string];
 
@@ -203,6 +203,10 @@ export function classify(p: Profile, s: Scholarship, e: Eligibility): { tier: Ti
   if (s.ieltsOverall !== null && !(overall !== null && overall >= s.ieltsOverall + 0.5)) thin.push("English is less than half a band above the minimum");
   return thin.length ? { tier: "Match", reason: `All rules met; ${thin.join("; ")}` } : { tier: "Safe", reason: "All rules met with a clear margin on CGPA and English" };
 }
+
+/** True when the plan has to leave time for sitting an English test. */
+export const needsEnglishTest = (e: Eligibility) => e.rules.some((r) => r.rule === "english" && r.status === "missing" && /^(Take IELTS|Retake|IELTS)/.test(r.reason));
+export const verdictText = (v: Verdict) => (v === "Eligible-if" ? "Eligible if" : v);
 
 const RANK: Record<Verdict, number> = { "Not eligible": 0, "Eligible-if": 1, Eligible: 2 };
 export interface Gap { id: string; action: string; unlocks: { id: string; name: string; from: Verdict; to: Verdict }[] }

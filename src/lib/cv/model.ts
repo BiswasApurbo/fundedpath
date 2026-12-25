@@ -1,4 +1,4 @@
-import { tagLabel } from "../domains";
+import { domainOf, tagLabel } from "../domains";
 import type { Profile } from "../profile";
 import { keywords } from "../professor-match";
 import type { Scholarship } from "../types";
@@ -26,8 +26,11 @@ const text = {
 };
 const GENERIC = new Set("master masters science programme programmes program university universities scholarship fellowship study degree subjects institution technology any eligible english taught hungarian chinese french swedish doctoral doctorate phd msc joint year one full time courses course postgraduate selected related interdisciplinary".split(" "));
 /** Topic words describing the scholarship. Used to reorder real content, never to add any. */
-export function scholarshipKeywords(s: Scholarship): string[] {
-  const tags = s.domainTags.filter((t) => t !== "all").map(tagLabel);
+export function scholarshipKeywords(s: Scholarship, domain = ""): string[] {
+  const fields = s.domainTags.filter((t) => t !== "all");
+  // A record can span many fields; only the applicant's own field is relevant when it is one of them.
+  const own = fields.filter((t) => domainOf(t)?.id === domain);
+  const tags = (own.length ? own : fields).map(tagLabel);
   return keywords([...tags, s.programme].join(" ")).filter((w) => !GENERIC.has(w));
 }
 const hits = (t: string, words: string[]) => { const have = new Set(keywords(t)); return words.filter((w) => have.has(w)).length; };

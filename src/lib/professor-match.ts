@@ -3,8 +3,8 @@ import type { Profile } from "./profile";
 import type { Paper, Professor } from "./types";
 
 export type Strictness = "exact" | "adjacent" | "all";
-const STOP = new Set("the and for with from into over under using based via new are can how what when does not its their our out learning methods approach analysis study model models data system systems towards toward between beyond without through than that this field fields other".split(" "));
-export const keywords = (text: string) => [...new Set(text.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w.length > 2 && !STOP.has(w)))];
+const STOP = new Set("low high large small cost fast deep one two three the and for with from into over under using based via new are can how what when does not its their our out learning methods approach analysis study model models data system systems towards toward between beyond without through than that this field fields other".split(" "));
+export const keywords = (text: string) => [...new Set(text.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => (w.length > 2 || w === "ai") && !/^\d+$/.test(w) && !STOP.has(w)))];
 const stem = (w: string) => w.replace(/(ations?|ings?|ers?|ed|es|s)$/, "");
 
 /** Words that describe the person's interests, taken only from their profile. */
