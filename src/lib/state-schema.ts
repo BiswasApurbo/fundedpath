@@ -27,6 +27,7 @@ export const filtersSchema = z.object({
   funded: bool(false), moi: bool(false), free: bool(false), spouse: bool(false), closed: bool(false),
 });
 export type Filters = z.infer<typeof filtersSchema>;
+export const emptyFilters = (): Filters => filtersSchema.parse({});
 
 const shape = {
   version: d(z.literal(1), 1),

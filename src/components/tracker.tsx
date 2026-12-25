@@ -7,11 +7,12 @@ import { evaluate, needsEnglishTest } from "@/lib/eligibility";
 import { toIcs, type CalendarEvent } from "@/lib/ics";
 import { APP_STATUSES, REFEREE_STATUSES, setApp, useAppState } from "@/lib/store";
 import type { Scholarship } from "@/lib/types";
+import { Alerts } from "./alerts";
 import { Checklist } from "./documents";
 import { Area, Chip, Client, Empty, PageTitle, Select } from "./ui";
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1).replace("-", " ");
-export function Tracker({ all }: { all: Scholarship[] }) { return <><PageTitle title="Application tracker">Status, documents, referees and dates for the scholarships you are working on.</PageTitle><Client><Board all={all} /></Client></>; }
+export function Tracker({ all }: { all: Scholarship[] }) { return <><PageTitle title="Application tracker">Status, documents, referees and dates for the scholarships you are working on.</PageTitle><Alerts all={all} /><Client><Board all={all} /></Client></>; }
 
 function Board({ all }: { all: Scholarship[] }) {
   const st = useAppState();

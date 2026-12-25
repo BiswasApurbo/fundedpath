@@ -1,12 +1,16 @@
 "use client";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { COUNTRIES } from "@/lib/countries";
 import { DOMAINS } from "@/lib/domains";
 import { completeness, demoProfile, emptyProfile, ieltsOverall, type Profile } from "@/lib/profile";
+import { packFiles, readPacked, unpackFiles } from "@/lib/files";
 import { deleteEverything, exportState, importState, replaceProfile, setProfile, useAppState } from "@/lib/store";
 import { Area, Check, Client, Explain, Input, NumberInput, PageTitle, Select } from "./ui";
 
+// Loaded only when someone imports a CV.
+const CvImport = dynamic(() => import("./cv-import"), { loading: () => <p role="status" className="panel">Loading…</p> });
 const countryOptions: [string, string][] = [["", "Choose a country"], ...COUNTRIES.map((c): [string, string] => [c, c])];
 const Section = ({ id, title, children, intro }: { id: string; title: string; children: React.ReactNode; intro?: string }) =>
   <section id={id} aria-labelledby={`${id}-t`} className="panel scroll-mt-4"><h2 id={`${id}-t`} className="text-xl font-semibold">{title}</h2>{intro && <p className="mt-1 text-sm text-muted">{intro}</p>}<div className="mt-4 grid gap-4 sm:grid-cols-2">{children}</div></section>;
@@ -27,7 +31,9 @@ function ListEditor<K extends ListKey>({ k, noun, blank, render }: { k: K; noun:
 export function ProfileForm() { return <><PageTitle title="Your profile">Saved in this browser as you type. No account, and nothing is uploaded.</PageTitle><Client><Form /></Client></>; }
 
 function Form() {
-  const { profile: p } = useAppState();
+  const { profile: p, vault } = useAppState();
+  const [cv, setCv] = useState(false);
+  const stored = vault.filter((d) => d.file);
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
   const [skill, setSkill] = useState("");
@@ -36,14 +42,23 @@ function Form() {
   const overall = ieltsOverall(p.ielts);
   const hasData = c.percent > 0;
   const addSkills = () => { const s = skill.split(",").map((x) => x.trim().slice(0, 80)).filter((x) => x && !p.skills.includes(x)); if (s.length) setProfile({ skills: [...p.skills, ...new Set(s)] }); setSkill(""); };
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([exportState()], { type: "application/json" }));
+  const download = async (withFiles: boolean) => {
+    let json = exportState(), note = withFiles || !stored.length ? "" : " Attached files are not in it.";
+    if (withFiles) try { const r = await packFiles(json, stored.map((d) => d.id)); json = r.json; note = ` ${r.packed} attached ${r.packed === 1 ? "file is" : "files are"} in it.${r.missing ? ` ${r.missing} could not be found in this browser.` : ""}`; } catch { setMsg("The attached files could not be read. Use “Export as JSON” without them."); return; }
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = "fundedpath-export.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setMsg("Exported your profile, settings and tracking data.");
+    setMsg(`Exported your profile, settings and tracking data.${note}`);
+  };
+  const upload = async (f: File) => {
+    const raw = await f.text(), error = importState(raw);
+    if (error) return setMsg(error);
+    const packed = readPacked(raw);
+    const r = await unpackFiles(packed, new Set((JSON.parse(raw).vault ?? []).map((d: { id: string }) => d.id)));
+    setMsg(`Imported.${r.restored ? ` ${r.restored} attached ${r.restored === 1 ? "file" : "files"} restored.` : ""}${r.failed ? ` ${r.failed} could not be stored.` : ""}`);
   };
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
-      <form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
+      <div className="min-w-0 space-y-6">{cv && <CvImport onDone={(m) => { setCv(false); setMsg(m); }} />}<form className="space-y-6" onSubmit={(e) => e.preventDefault()}>
         <Section id="basics" title="About you">
           <Input label="Full name" value={p.name} autoComplete="name" onChange={(name) => setProfile({ name, isDemo: false })} />
           <Select label="Citizenship" value={p.citizenship} options={countryOptions} onChange={(citizenship) => setProfile({ citizenship })} />
@@ -103,15 +118,15 @@ function Form() {
           <Select label="Budget currency" value={p.budgetCurrency} options={["USD", "EUR", "GBP", "BDT"].map((x): [string, string] => [x, x])} onChange={(budgetCurrency) => setProfile({ budgetCurrency })} />
           <div className="sm:col-span-2"><Check label="I need support for a spouse or dependents" checked={p.needsSpouseSupport} onChange={(needsSpouseSupport) => setProfile({ needsSpouseSupport })} /></div>
         </Section>
-      </form>
+      </form></div>
       <aside className="order-first space-y-4 lg:order-none"><div className="panel lg:sticky lg:top-4">
         <h2 className="font-semibold">{c.percent}% complete</h2>
         <div className="mt-2 h-2 overflow-hidden rounded bg-raised" role="progressbar" aria-label="Profile completeness" aria-valuenow={c.percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-mint" style={{ width: `${c.percent}%` }} /></div>
         {c.missing.length > 0 ? <><p className="mt-4 text-sm font-medium">Still needed</p><ul className="mt-1 space-y-1 text-sm">{c.missing.map((m) => <li key={m.label}><a className="link" href={`#${m.anchor}`}>{m.label}</a></li>)}</ul></> : <p className="mt-3 text-sm text-muted">Everything needed for a full check is here.</p>}
         <Link className="btn btn-primary mt-4 w-full" href="/eligibility">See my verdicts</Link>
         <div className="mt-5 grid gap-2 border-t border-line pt-4">
-          <button className="btn" onClick={download}>Export as JSON</button><button className="btn" onClick={() => file.current?.click()}>Import JSON</button>
-          <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Import JSON file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && (!hasData || confirm("Replace everything saved in this browser with that file? A backup of your current data is kept in Settings."))) setMsg(importState(await f.text()) ?? "Imported."); }} />
+          <button className="btn" onClick={() => setCv(true)}>Import from a CV</button><button className="btn" onClick={() => void download(false)}>Export as JSON</button>{stored.length > 0 && <button className="btn" onClick={() => void download(true)}>Export with files</button>}<button className="btn" onClick={() => file.current?.click()}>Import JSON</button>
+          <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Import JSON file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && (!hasData || confirm("Replace everything saved in this browser with that file? A backup of your current data is kept in Settings."))) await upload(f); }} />
           <button className="btn" onClick={() => { if (!hasData || confirm("Replace your profile with the fictional demo profile?")) setMsg(replaceProfile(demoProfile(), "Before loading the demo profile") ?? "Loaded the fictional demo profile.");  }}>Load demo profile</button>
           <button className="btn" onClick={() => { if (confirm("Clear your profile? Tracking data stays.")) setMsg(replaceProfile(emptyProfile(), "Before clearing the profile") ?? "Profile cleared. A backup is in Settings.");  }}>Clear profile</button>
           <button className="btn" onClick={() => { if (confirm("Delete everything FundedPath saved in this browser, including backups and stored files? This cannot be undone.")) void deleteEverything().then(() => setMsg("All saved data deleted."));  }}>Delete all data</button>

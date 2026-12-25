@@ -57,7 +57,11 @@ const noop = () => () => {};
 /** False during server rendering and hydration, so browser-only data never causes a mismatch. */
 export const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
 
-export const setProfile = (patch: Partial<AppState["profile"]>) => update((s) => ({ ...s, profile: { ...s.profile, ...patch } }));
+export const setProfile = (patch: Partial<AppState["profile"]>) => update((s) => ({
+  ...s, profile: { ...s.profile, ...patch },
+  // Remembered filters belong to the old field or degree.
+  filters: "domain" in patch || "degreeTarget" in patch ? null : s.filters,
+}));
 export const setSettings = (patch: Partial<Settings>) => update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
 const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 export const toggleShortlist = (id: string) => update((s) => ({ ...s, shortlist: toggle(s.shortlist, id) }));
