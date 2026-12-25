@@ -77,7 +77,7 @@ function english(p: Profile, s: Scholarship): Out {
   return ["fail", `${why}.`];
 }
 
-export function evaluate(p: Profile, s: Scholarship, now: Date, convert: Convert = sameCurrencyOnly, own?: { living?: number | null; insurance?: number | null }): Eligibility {
+export function evaluate(p: Profile, s: Scholarship, now: Date, convert: Convert = sameCurrencyOnly, own?: Parameters<typeof estimateCost>[1]): Eligibility {
   const rules: RuleResult[] = [];
   const add = (rule: RuleId, [status, reason]: Out) => rules.push({ rule, label: LABELS[rule], status, reason });
   const none = (r: NoRequirementRule) => s.noRequirement.includes(r);

@@ -46,7 +46,7 @@ const shape = {
     id: z.string(), name: z.string(), scholarshipId: str(), currency: d(z.string(), "USD"), months: num(), stipendMonthly: num(), tuitionYearly: num(), tuitionWaived: num(),
     feesYearly: num(), livingMonthly: num(), insuranceYearly: num(), oneOff: num(), oneOffCovered: num(), spouse: d(z.enum(["unknown", "yes", "partial", "no"]), "unknown"), decideBy: str(), note: str(),
   })),
-  visa: rec(z.array(z.string())),
+  visa: rec(z.object({ done: list(z.string()), start: str(), arrival: str() })),
   searches: list(z.object({ id: z.string(), name: z.string(), filters: filtersSchema, seen: z.array(z.string()) })),
   watched: rec(z.object({ deadline: z.nullable(z.string()), status: z.string() })),
   filters: d(z.nullable(filtersSchema), null),

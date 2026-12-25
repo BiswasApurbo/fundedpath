@@ -76,8 +76,9 @@ export interface CostEstimate {
 }
 
 /** Yearly out-of-pocket estimate. Any missing component makes the total null rather than an undercount. */
-export function estimateCost(s: Scholarship, own: { living?: number | null; insurance?: number | null } = {}): CostEstimate {
+export function estimateCost(s: Scholarship, own: { living?: number | null; insurance?: number | null; tuition?: number | null; currency?: string } = {}): CostEstimate {
   const tuition = s.tuitionCoverage !== null && s.tuitionCoverage >= 100 ? 0
+    : own.tuition != null ? own.tuition
     : s.yearlyTuition === null || s.tuitionCoverage === null ? null
     : s.yearlyTuition * (1 - s.tuitionCoverage / 100);
   const lines = [
@@ -86,9 +87,10 @@ export function estimateCost(s: Scholarship, own: { living?: number | null; insu
     { label: "Insurance", amount: s.insurance === "yes" ? 0 : own.insurance ?? s.yearlyInsurance },
   ];
   const missing = lines.filter((l) => l.amount === null).map((l) => l.label.toLowerCase());
-  if (!s.costCurrency) missing.push("currency");
+  const currency = s.costCurrency ?? (own.currency || null);
+  if (!currency) missing.push("currency");
   const total = missing.length ? null : lines.reduce((a, l) => a + (l.amount ?? 0), 0);
   const monthly = monthlyStipend(s);
-  const stipendOffset = monthly !== null && s.stipendCurrency === s.costCurrency ? monthly * 12 : 0;
-  return { currency: s.costCurrency, total, stipendOffset, net: total === null ? null : Math.max(0, total - stipendOffset), missing, lines };
+  const stipendOffset = monthly !== null && s.stipendCurrency === currency ? monthly * 12 : 0;
+  return { currency, total, stipendOffset, net: total === null ? null : Math.max(0, total - stipendOffset), missing, lines };
 }
