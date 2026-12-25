@@ -19,3 +19,18 @@ jobs:
       - run: npm ci
       - run: npm run db:seed
       - run: npm run ${{ matrix.task }}
+  vercel:
+    # Builds and serves the site the way Vercel does, and fails if it ships without its records.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { VERCEL: "1" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run vercel-build
+      - run: |
+          rm -f /tmp/fundedpath.db
+          npx next start -p 3210 &
+          curl -sf --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null localhost:3210/scholarships/kaust-fellowship-ms

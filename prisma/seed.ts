@@ -10,6 +10,10 @@ import { applyEdits, editSummary } from "../src/lib/edits";
 import { makeScholarship } from "../src/lib/scholarship-defaults";
 import { STATE_FILE, type RefreshState } from "../src/lib/refresh-state";
 
+// Vercel sets VERCEL during the build too, and there db() would open a temporary copy.
+// The seed must fill the file that ships with the deployment.
+process.env.DATABASE_URL ??= "file:./prisma/dev.db";
+
 async function main() {
   const prisma = db();
   const edits = await allEdits();
