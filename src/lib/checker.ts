@@ -1,6 +1,7 @@
-import { SCHOLARSHIPS } from "@/data/scholarships";
 import { Prisma } from "@/generated/prisma/client";
+import { readPage, type Reading } from "./adapters";
 import { db } from "./db";
+import { baseStatus } from "./edit-store";
 import { contentHash, diffAgainst, sha256, snapshot, stable, visibleLines, type Snapshot } from "./refresh";
 import type { RefreshReport } from "./refresh-report";
 import type { RefreshState } from "./refresh-state";
@@ -18,7 +19,6 @@ async function fetchSnapshot(url: string): Promise<Snapshot> {
   if (lines.join("").length < 200) throw new Error("The page returned no readable text");
   return snapshot(lines);
 }
-const seedStatus = (id: string) => SCHOLARSHIPS.find((s) => s.id === id)?.verification ?? "unverified";
 const describe = (e: unknown) => (e instanceof Error ? (e.name === "TimeoutError" ? "Timed out" : e.message === "fetch failed" ? "Connection failed" : e.message) : "Unknown error").slice(0, 160);
 
 /** Checks sources and flags changes. It never edits a scholarship's facts. */
@@ -47,7 +47,7 @@ export async function runRefresh(id?: string, { cooldown = true } = {}): Promise
     }
     let changed = false, baseline = false;
     for (const s of group) {
-      const common = { lastCheckedAt: at, lastError: null };
+      const common = { lastCheckedAt: at, lastError: null, readings: readPage(s.id, [...first.lines.values()]) as unknown as Prisma.InputJsonValue };
       const steady = second ? stable(first, second) : first;
       const hashes = [...steady.lines.keys()];
       if (!s.source?.hash) {
@@ -61,7 +61,7 @@ export async function runRefresh(id?: string, { cooldown = true } = {}): Promise
       if (!diff.changed) {
         await prisma.sourceState.update({ where: { scholarshipId: s.id }, data: { ...common, lastResult: "unchanged", pendingHash: null, pendingLines: Prisma.DbNull, diffSummary: null } });
         if (s.verification === "change-flagged") {
-          await prisma.scholarship.update({ where: { id: s.id }, data: { verification: seedStatus(s.id), history: { create: { at, kind: "dismissed", summary: "The page returned to the version we last reviewed." } } } });
+          await prisma.scholarship.update({ where: { id: s.id }, data: { verification: await baseStatus(s.id), history: { create: { at, kind: "dismissed", summary: "The page returned to the version we last reviewed." } } } });
         }
         continue;
       }
@@ -83,10 +83,10 @@ export async function reviewChange(id: string, action: "approve" | "dismiss"): P
   const prisma = db();
   const s = await prisma.scholarship.findUnique({ where: { id }, include: { source: true } });
   if (!s?.source || s.verification !== "change-flagged" || !s.source.pendingHash) return false;
-  const at = new Date().toISOString();
+  const at = new Date().toISOString(), status = await baseStatus(id);
   await prisma.$transaction([
     prisma.sourceState.update({ where: { scholarshipId: id }, data: { hash: s.source.pendingHash, lineHashes: s.source.pendingLines as string[], pendingHash: null, pendingLines: Prisma.DbNull, diffSummary: null, lastResult: "unchanged" } }),
-    prisma.scholarship.update({ where: { id }, data: { verification: seedStatus(id), ...(action === "approve" ? { lastVerified: at.slice(0, 10) } : {}),
+    prisma.scholarship.update({ where: { id }, data: { verification: status, ...(action === "approve" ? { lastVerified: at.slice(0, 10) } : {}),
       history: { create: { at, kind: action === "approve" ? "approved" : "dismissed", summary: action === "approve" ? "Reviewed against the changed page; facts confirmed." : "Change dismissed as not relevant." } } } }),
   ]);
   return true;
@@ -96,9 +96,9 @@ export async function exportRefreshState(): Promise<RefreshState> {
   const rows = await db().scholarship.findMany({ where: { isDemo: false, source: { isNot: null } }, include: { source: true, history: { orderBy: { id: "asc" } } }, orderBy: { id: "asc" } });
   return Object.fromEntries(rows.map((r) => {
     const src = r.source!;
-    const history = r.history.filter((h) => h.kind !== "created").map(({ at, kind, summary }) => ({ at, kind, summary }));
+    const history = r.history.filter((h) => h.kind !== "created" && h.kind !== "edited").map(({ at, kind, summary }) => ({ at, kind, summary }));
     const last = (kind: string) => [...history].reverse().find((h) => h.kind === kind)?.at ?? null;
     return [r.id, { hash: src.hash, lineHashes: src.lineHashes as string[], pendingHash: src.pendingHash, pendingLines: src.pendingLines as string[] | null, diffSummary: src.diffSummary, lastCheckedAt: src.lastCheckedAt, lastResult: src.lastResult, lastError: src.lastError,
-      flaggedAt: r.verification === "change-flagged" ? last("flagged") : null, approvedAt: last("approved")?.slice(0, 10) ?? null, history }];
+      flaggedAt: r.verification === "change-flagged" ? last("flagged") : null, approvedAt: last("approved")?.slice(0, 10) ?? null, history, readings: (src.readings ?? []) as unknown as Reading[] }];
   }));
 }

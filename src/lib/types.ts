@@ -1,3 +1,5 @@
+import type { Reading } from "./adapters";
+
 export type YesNo = "yes" | "no";
 export type Coverage = "yes" | "no" | "partial";
 export type Conditional = "yes" | "no" | "conditional";
@@ -13,6 +15,7 @@ export interface AdmittedProfile {
 }
 export interface SourceInfo {
   lastCheckedAt: string | null; lastResult: string | null; lastError: string | null; diffSummary: string | null;
+  readings: Reading[];
 }
 
 /** null always means "we could not verify this". It is never replaced by a guess. */

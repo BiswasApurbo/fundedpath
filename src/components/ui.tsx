@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId } from "react";
+import { Component, useId } from "react";
 import type { FundingVerdict } from "@/lib/funding";
 import { GLOSSARY, type Term } from "@/lib/glossary";
 import { useAppState, useHydrated, type Settings } from "@/lib/store";
@@ -21,9 +21,19 @@ export const VerifyChip = ({ status }: { status: VerificationStatus }) => <Chip 
 export function PageTitle({ title, children, action }: { title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div className="max-w-2xl"><h1 className="text-3xl font-bold tracking-tight">{title}</h1>{children && <p className="mt-2 text-muted">{children}</p>}</div>{action}</div>;
 }
+/** Keeps a crash inside one part of the page. Saved data is not touched. */
+export class Guard extends Component<{ children: React.ReactNode; small?: boolean }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e: unknown) { console.error("A part of the page failed:", e); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <div role="alert" className={`panel text-center ${this.props.small ? "mb-6" : "py-10"}`}><h2 className="text-lg font-semibold">This part stopped working</h2><p className="mx-auto mt-2 max-w-md text-muted">Your saved data was not changed. Try again, or export a copy from your profile first.</p><div className="mt-4 flex flex-wrap justify-center gap-2"><button className="btn btn-primary" onClick={() => this.setState({ failed: false })}>Try again</button><a className="btn" href="/profile">Open profile</a></div></div>;
+  }
+}
 /** Renders browser-only content after hydration. */
 export function Client({ children }: { children: React.ReactNode }) {
-  return useHydrated() ? <>{children}</> : <p role="status" className="py-16 text-center text-muted">Loading your saved data…</p>;
+  return useHydrated() ? <Guard>{children}</Guard> : <p role="status" className="py-16 text-center text-muted">Loading your saved data…</p>;
 }
 export function ModuleGate({ module, children }: { module: keyof Settings["modules"]; children: React.ReactNode }) {
   const { settings } = useAppState();

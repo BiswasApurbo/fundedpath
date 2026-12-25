@@ -12,7 +12,7 @@ export async function getScholarships(): Promise<Scholarship[]> {
       ...r,
       history: r.history.map(({ at, kind, summary }) => ({ at, kind, summary })),
       admitted: r.admitted.map((a) => ({ isDemo: a.isDemo, degree: a.degree, cgpaRange: a.cgpaRange, englishScore: a.englishScore, publications: a.publications, outcome: a.outcome, year: a.year, sourceUrl: a.sourceUrl })),
-      source: r.source && { lastCheckedAt: r.source.lastCheckedAt, lastResult: r.source.lastResult, lastError: r.source.lastError, diffSummary: r.source.diffSummary },
+      source: r.source && { lastCheckedAt: r.source.lastCheckedAt, lastResult: r.source.lastResult, lastError: r.source.lastError, diffSummary: r.source.diffSummary, readings: r.source.readings ?? [] },
     } as unknown as Scholarship;
     if (s.verification === "verified" && isStale(s.lastVerified, new Date())) s.verification = "stale";
     return s;

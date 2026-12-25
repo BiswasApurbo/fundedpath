@@ -5,18 +5,21 @@ import { PROFESSORS } from "../src/data/professors";
 import { SCHOLARSHIPS, SEED_DATE } from "../src/data/scholarships";
 import { Prisma } from "../src/generated/prisma/client";
 import { db } from "../src/lib/db";
+import { allEdits } from "../src/lib/edit-store";
+import { applyEdits, editSummary } from "../src/lib/edits";
 import { makeScholarship } from "../src/lib/scholarship-defaults";
 import { STATE_FILE, type RefreshState } from "../src/lib/refresh-state";
 
 async function main() {
   const prisma = db();
+  const edits = await allEdits();
   await prisma.scholarship.deleteMany();
   await prisma.professor.deleteMany();
   const state: RefreshState = existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, "utf8")) : {};
   const orNull = (v: unknown) => (v === null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
 
   for (const input of [...SCHOLARSHIPS, ...DEMO_SCHOLARSHIPS]) {
-    const { history, admitted, source, ...facts } = makeScholarship(input);
+    const { history, admitted, source, ...facts } = applyEdits(makeScholarship(input), edits);
     void history; void source;
     const saved = state[facts.id];
     await prisma.scholarship.create({
@@ -25,19 +28,19 @@ async function main() {
         citizenships: orNull(facts.citizenships),
         requiredBackground: orNull(facts.requiredBackground),
         verification: saved?.flaggedAt ? "change-flagged" : facts.verification,
-        lastVerified: saved?.approvedAt ?? facts.lastVerified,
+        lastVerified: [saved?.approvedAt, facts.lastVerified].filter(Boolean).sort().at(-1) ?? null,
         admitted: { create: admitted },
         history: {
           create: [
             { at: SEED_DATE, kind: "created", summary: facts.isDemo ? "Demo record created." : "Record created from the official source." },
-            ...(saved?.history ?? []),
+            ...[...(saved?.history ?? []), ...edits.filter((e) => e.scholarshipId === facts.id && e.field !== "verification").map((e) => ({ at: e.at, kind: "edited", summary: editSummary(e) }))].sort((a, b) => a.at.localeCompare(b.at)),
           ],
         },
         source: saved && {
           create: {
             hash: saved.hash, lineHashes: saved.lineHashes, pendingHash: saved.pendingHash,
             pendingLines: orNull(saved.pendingLines), diffSummary: saved.diffSummary,
-            lastCheckedAt: saved.lastCheckedAt, lastResult: saved.lastResult, lastError: saved.lastError,
+            lastCheckedAt: saved.lastCheckedAt, lastResult: saved.lastResult, lastError: saved.lastError, readings: (saved.readings ?? []) as unknown as Prisma.InputJsonValue,
           },
         },
       },

@@ -7,8 +7,9 @@ import { toQuery } from "@/lib/search";
 import { update, useAppState, useHydrated } from "@/lib/store";
 import type { Scholarship } from "@/lib/types";
 import { useEvaluated } from "@/lib/use-evaluated";
+import { Guard } from "./ui";
 
-export function Alerts({ all }: { all: Scholarship[] }) { return useHydrated() ? <List all={all} /> : null; }
+export function Alerts({ all }: { all: Scholarship[] }) { return useHydrated() ? <Guard small><List all={all} /></Guard> : null; }
 const day = (d: string | null) => (d ? formatDate(d) : "not verified");
 export const markSeen = (id: string, ids: string[]) => update((st) => ({ ...st, searches: st.searches.map((x) => (x.id === id ? { ...x, seen: [...new Set([...x.seen, ...ids])] } : x)) }));
 

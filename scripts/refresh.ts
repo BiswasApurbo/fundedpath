@@ -7,7 +7,7 @@ import { reportLine } from "../src/lib/refresh-report";
 import { STATE_FILE, type RefreshState } from "../src/lib/refresh-state";
 
 /** What is worth a commit: page content and review status, not check times or a site being down for an hour. */
-const material = (s: RefreshState) => JSON.stringify(Object.entries(s).map(([id, r]) => [id, r.hash, r.pendingHash, r.diffSummary, r.flaggedAt, r.approvedAt]));
+const material = (s: RefreshState) => JSON.stringify(Object.entries(s).map(([id, r]) => [id, r.hash, r.pendingHash, r.diffSummary, r.flaggedAt, r.approvedAt, (r.readings ?? []).map((x) => [x.field, x.value])]));
 
 async function main() {
   const report = await runRefresh(undefined, { cooldown: false });

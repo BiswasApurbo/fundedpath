@@ -97,7 +97,7 @@ model ChangeEntry {
   scholarshipId String
   scholarship   Scholarship @relation(fields: [scholarshipId], references: [id], onDelete: Cascade)
   at            String
-  kind          String // created | flagged | approved | dismissed
+  kind          String // created | flagged | approved | dismissed | edited
   summary       String
 }
 
@@ -126,6 +126,19 @@ model SourceState {
   lastCheckedAt String?
   lastResult    String? // baseline | unchanged | changed | unreachable
   lastError     String?
+  readings      Json? // {field, value, quote}[] read by an adapter; shown to a reviewer, never applied
+}
+
+// Corrections made in the app. No relation on purpose: seeding deletes scholarships, and corrections must survive it.
+model FieldEdit {
+  scholarshipId String
+  field         String
+  value         Json
+  previous      Json
+  sourceUrl     String
+  at            String
+
+  @@id([scholarshipId, field])
 }
 
 model Professor {

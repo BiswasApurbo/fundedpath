@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { dismissDamaged, useAppState, useDamaged, useSaveFailed, type Settings } from "@/lib/store";
 
 type Mod = keyof Settings["modules"];
@@ -12,7 +12,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
   { label: "Decide", items: [{ href: "/costs", label: "Costs", module: "cost" }, { href: "/offers", label: "Offers", module: "offers" }, { href: "/visa", label: "Visa and departure", module: "visa" }] },
   { label: "More", items: [{ href: "/review", label: "Sources and data quality" }, { href: "/settings", label: "Settings and backups" }] },
 ];
-export const READY = new Set(["/scholarships", "/eligibility", "/professors", "/compare", "/documents", "/referees", "/statement", "/interview", "/cv", "/mail", "/costs", "/offers", "/visa", "/review", "/settings"]);
+const online = (fn: () => void) => { window.addEventListener("online", fn); window.addEventListener("offline", fn); return () => { window.removeEventListener("online", fn); window.removeEventListener("offline", fn); }; };
 const isAt = (path: string, href: string) => path === href || path.startsWith(`${href}/`);
 const itemClass = (on: boolean) => `block rounded-md px-3 py-2 text-sm ${on ? "bg-raised font-semibold text-mint" : "text-muted hover:text-text"}`;
 
@@ -35,9 +35,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { settings, profile } = useAppState();
   const failed = useSaveFailed(), damaged = useDamaged();
+  const isOnline = useSyncExternalStore(online, () => navigator.onLine, () => true);
+  // Keeps the last copy of each page, so saved work opens without a connection. Off in development, where it would serve old code.
+  useEffect(() => { if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => undefined); }, []);
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState("");
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => READY.has(i.href) && (!i.module || settings.modules[i.module])) })).filter((g) => g.items.length);
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.module || settings.modules[i.module]) })).filter((g) => g.items.length);
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-mint focus:p-3 focus:text-ink">Skip to content</a>
@@ -57,6 +60,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       {profile.isDemo && <p className="border-b border-line bg-amber-dim px-4 py-2 text-center text-sm text-amber">You are using the fictional demo profile. <Link href="/profile" className="underline">Replace it with yours</Link></p>}
+      {!isOnline && <p role="status" className="border-b border-line bg-sky-dim px-4 py-2 text-center text-sm text-sky">You are offline. Your saved work is available, and changes stay in this browser. Scholarship facts are from your last visit.</p>}
       {failed && <p role="alert" className="bg-coral-dim px-4 py-2 text-center text-sm text-coral">Your browser is blocking storage, so changes will be lost when you leave. Export your profile to keep it.</p>}
       {damaged.length > 0 && <p role="alert" className="bg-coral-dim px-4 py-3 text-center text-sm text-coral">Part of your saved data was damaged and had to be reset: {damaged.join(", ")}. The original is kept in <Link className="underline" href="/settings#backups">Backups</Link>. <button className="ml-2 underline" onClick={dismissDamaged}>Dismiss</button></p>}
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 outline-none sm:py-8">{children}</main>
