@@ -9,8 +9,10 @@ import { makeConvert, useMoney, useRates } from "@/lib/rates";
 import { setApp, toggleCompare, toggleDoc, toggleShortlist, update, useAppState } from "@/lib/store";
 import type { Conditional, Scholarship, YesNo } from "@/lib/types";
 import { Check, Chip, Client, Explain, FundingChip, NotVerified, NumberInput, VerifyChip } from "./ui";
+import { RefreshButton } from "./refresh-button";
 import { RuleList, VerdictChip } from "./verdict";
 
+const RESULT: Record<string, string> = { baseline: "saved for the first time", unchanged: "no change", changed: "changed", unreachable: "could not be reached" };
 const yn = (v: Conditional | YesNo | null) => (v === null ? <NotVerified /> : { yes: "Yes", no: "No", conditional: "In some cases" }[v]);
 const Row = ({ label, children }: { label: React.ReactNode; children: React.ReactNode }) => <div className="grid gap-1 border-b border-line py-3 last:border-0 sm:grid-cols-[13rem_1fr] sm:gap-4"><dt className="text-sm font-medium">{label}</dt><dd className="text-sm text-muted">{children}</dd></div>;
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="mb-2 text-xl font-semibold">{children}</h2>;
@@ -66,8 +68,9 @@ function Body({ s }: { s: Scholarship }) {
       <Row label="Referees">{s.refereesNeeded === null ? <NotVerified /> : `${s.refereesNeeded} needed`}{s.refereesWhen && `. ${s.refereesWhen}`}</Row>
       <Row label="Eligible citizenships">{s.citizenships === null ? <NotVerified /> : s.citizenships.includes("all") ? `All${s.excludedCitizenships.length ? ` except ${s.excludedCitizenships.join(", ")}` : ""}` : <details><summary>{s.citizenships.length} countries</summary><p className="mt-2">{[...s.citizenships].sort().join(", ")}</p></details>}</Row></dl></section>
     {settings.modules.admitted && <section className="panel"><H>Admitted profiles</H>{s.admitted.length ? <ul className="space-y-3">{s.admitted.map((a, i) => <li key={i} className="rounded-lg border border-line p-3 text-sm"><Chip tone="amber">Self-reported, unverified</Chip>{a.isDemo && <> <Chip>Demo</Chip></>}<p className="mt-2">{a.degree}. CGPA {a.cgpaRange}. English: {a.englishScore}. Publications: {a.publications ?? "not stated"}. {a.outcome}, {a.year}.</p>{a.sourceUrl && <a className="link" href={a.sourceUrl}>Source</a>}</li>)}</ul> : <p className="text-sm text-muted">None recorded. We add a profile only when it has a public source, and it is always labelled self-reported.</p>}</section>}
-    <section className="panel"><H>Source and history</H><p className="flex flex-wrap items-center gap-2 text-sm"><VerifyChip status={s.verification} /> {s.lastVerified ? `Last verified ${s.lastVerified}` : "Not yet verified directly"}{s.source?.lastCheckedAt && `. Source checked ${new Date(s.source.lastCheckedAt).toLocaleString()}: ${s.source.lastResult}`}</p>
+    <section className="panel"><H>Source and history</H><p className="flex flex-wrap items-center gap-2 text-sm"><VerifyChip status={s.verification} /> {s.lastVerified ? `Last verified ${s.lastVerified}` : "Not yet verified directly"}{s.source?.lastCheckedAt && `. Source checked ${new Date(s.source.lastCheckedAt).toLocaleString()}: ${RESULT[s.source.lastResult ?? ""] ?? "no result"}`}</p>
       <ul className="mt-3 space-y-1 text-sm">{[s.sourceUrl, ...s.extraSourceUrls].map((u) => <li key={u}><a className="link break-all" href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul>
+      {!s.isDemo && <div className="mt-4"><RefreshButton id={s.id} label="Check this source now" /></div>}
       <ul className="mt-4 space-y-1 border-t border-line pt-3 text-sm text-muted">{s.history.map((h, i) => <li key={i}>{h.at.slice(0, 10)}: {h.summary}</li>)}</ul></section>
   </div>
   <aside className="order-first space-y-4 lg:order-none"><div className="panel space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
